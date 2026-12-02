@@ -76,3 +76,5 @@ jobs:
           done
           docker logs ocr
           exit 1
+
+# docindex fork: workflow registered/activated

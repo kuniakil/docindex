@@ -88,16 +88,16 @@ printf '繁體中文測試：種子檔案\n' > "$HOST_EXT/seed.txt"
 printf 'probe host side file\n' > "$HOST_EXT/probe-host-file.txt"
 ls -l "$HOST_EXT"
 
-# first: a plain scan so the mount is known, then add a NEW host file that
-# only an active scanner can discover
-occ files:scan --all > "${RUNNER_TEMP}/occ-scan-all.log" 2>&1 || true
+# Baseline: scan the external mount explicitly so the storage is known to the
+# file cache, then add a NEW host file that only an active scanner can find.
+occ files:scan --path=/admin/files/mnt/external > "${RUNNER_TEMP}/occ-scan-mount.log" 2>&1 || true
 printf 'added after the initial scan\n' > "$HOST_EXT/added-after-scan.txt"
 ls -l "$HOST_EXT"
 
 log "storages before the probe"
 db "select id, numeric_id from oc_storages" | tee "${RUNNER_TEMP}/storages-before.txt"
 log "filecache before the probe"
-db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.id where fc.name like '%.txt'" | tee "${RUNNER_TEMP}/filecache-before.txt"
+db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.numeric_id where fc.name like '%.txt'" | tee "${RUNNER_TEMP}/filecache-before.txt"
 
 # ----------------------------------------------------------------- the probe
 log "installing the probe script"
@@ -117,7 +117,7 @@ cat "${RUNNER_TEMP}/probe-out.txt" | tee -a "$RESULTS"
 
 # --------------------------------------------------- did scan('') find it?
 log "filecache after the probe"
-db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.id where fc.name like '%.txt'" | tee "${RUNNER_TEMP}/filecache-after.txt" | tee -a "$RESULTS"
+db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.numeric_id where fc.name like '%.txt'" | tee "${RUNNER_TEMP}/filecache-after.txt" | tee -a "$RESULTS"
 if db "select count(*) from oc_filecache where name='added-after-scan.txt'" | grep -qE '^1$'; then
   echo "FIND|scan_empty_discovered_the_new_host_file=true" | tee -a "$RESULTS"
 else

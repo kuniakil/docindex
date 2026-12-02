@@ -3,20 +3,16 @@
 declare(strict_types=1);
 
 /**
- * Throwaway probe for Task 8 (D7 Reconcile) — v2.
+ * Throwaway probe for Task 8 (D7 Reconcile) — v3.
  *
  * Questions:
  *   1. Does IMountPoint::getStorageId() return the `oc_storages.id` string?
- *      And what does IMountPoint::getNumericStorageId() give?
  *   2. How do mount points resolve for a user?
- *      (getMountsIn / getAll / userFolder->get / rootFolder->get)
- *   3. What does IStorage::getScanner()->scan('') do on a mount root — does it
- *      discover files that appeared on the host side?
+ *   3. Does IStorage::getScanner()->scan('') on a mount root discover files that
+ *      appeared on the host side?
  */
 
 require_once '/var/www/html/lib/base.php';
-
-\OC_App::loadApps();
 
 $out = fopen('/var/www/html/probe-out.txt', 'w');
 if ($out === false) {
@@ -25,8 +21,9 @@ if ($out === false) {
 }
 register_shutdown_function(static function () use ($out): void {
 	$error = error_get_last();
-	if ($error !== null && ($error['type'] & (E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR)) !== 0) {
-		fwrite($out, 'FATAL|' . $error['message'] . ' @ ' . $error['file'] . ':' . $error['line'] . "\n");
+	if ($error !== null) {
+		fwrite($out, 'LAST_ERROR|' . $error['type'] . '|' . $error['message']
+			. ' @ ' . $error['file'] . ':' . $error['line'] . "\n");
 	}
 	fwrite($out, "=== end ===\n");
 	fclose($out);
@@ -49,80 +46,81 @@ function section(string $title): void {
 	out('---', $title);
 }
 
-$server = \OC::$server;
-
-try {
-	$mountManager = $server->get(\OCP\Files\Mount\IMountManager::class);
-	$rootFolder = $server->get(\OCP\Files\IRootFolder::class);
-	$userManager = $server->get(\OCP\IUserManager::class);
-	$db = $server->get(\OCP\IDBConnection::class);
-} catch (\Throwable $e) {
-	out('BOOT_FAIL', get_class($e) . ': ' . $e->getMessage());
-	exit(2);
+function attempt(string $label, callable $fn): void {
+	try {
+		$result = $fn();
+		if ($result !== null) {
+			out($label, $result);
+		}
+	} catch (\Throwable $e) {
+		out($label, 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
+	}
 }
 
+$server = \OC::$server;
+
+$mountManager = $server->get(\OCP\Files\Mount\IMountManager::class);
+$rootFolder = $server->get(\OCP\Files\IRootFolder::class);
+$userManager = $server->get(\OCP\IUserManager::class);
+$db = $server->get(\OCP\IDBConnection::class);
+
 section('0. environment');
-out('nc_version', $server->getAppManager()->getAppVersion('files'));
-out('mounts_before_setup', count($mountManager->getAll()));
+attempt('nc_version', static fn () => (string)$server->getAppManager()->getAppVersion('files'));
+attempt('mounts_before_setup', static fn () => count($mountManager->getAll()));
 
 // ---------------------------------------------------------------- storages
 section('1. oc_storages table');
-try {
+attempt('storages', static function () use ($db): string {
 	$qb = $db->getQueryBuilder();
 	$result = $qb->select('id', 'numeric_id')->from('storages')->executeQuery();
+	$lines = [];
 	while (($row = $result->fetch()) !== false) {
-		out('storage', (string)$row['id'] . ' | numeric_id=' . (int)$row['numeric_id']);
+		$lines[] = (string)$row['id'] . ' | numeric_id=' . (int)$row['numeric_id'];
 	}
 	$result->closeCursor();
-} catch (\Throwable $e) {
-	out('storages_fail', get_class($e) . ': ' . $e->getMessage());
-}
+	return implode(' ;; ', $lines);
+});
 
 // ------------------------------------------------------------------- users
 $uids = [];
-try {
-	$userManager->callForSeenUsers(function ($user) use (&$uids): void {
+attempt('callForSeenUsers', static function () use ($userManager, &$uids): string {
+	$userManager->callForSeenUsers(static function ($user) use (&$uids): void {
 		$uids[] = $user->getUID();
 	});
-} catch (\Throwable $e) {
-	out('callForSeenUsers_fail', get_class($e) . ': ' . $e->getMessage());
-}
-out('seen_users', $uids);
+	return implode(',', $uids);
+});
 $uid = $uids[0] ?? 'admin';
 
-try {
+$userFolder = null;
+attempt('user_folder', static function () use ($rootFolder, $uid, &$userFolder): string {
 	$userFolder = $rootFolder->getUserFolder($uid);
-	out('user_folder_path', $userFolder->getPath());
-} catch (\Throwable $e) {
-	out('user_folder_fail', get_class($e) . ': ' . $e->getMessage());
+	return $userFolder->getPath();
+});
+if (!($userFolder instanceof \OCP\Files\Folder)) {
+	out('FATAL', 'no user folder');
 	exit(3);
 }
 
 // --------------------------------------------------- mounts of that user
-section('2. mounts for the user');
+section('2. mounts');
 $mountsIn = [];
-try {
+attempt('getMountsIn_count', static function () use ($rootFolder, $userFolder, &$mountsIn): string {
 	$mountsIn = $rootFolder->getMountsIn($userFolder->getPath());
-	out('getMountsIn_count', count($mountsIn));
-} catch (\Throwable $e) {
-	out('getMountsIn_fail', get_class($e) . ': ' . $e->getMessage());
-}
-try {
+	return (string)count($mountsIn);
+});
+$all = [];
+attempt('getAll_count', static function () use ($mountManager, &$all): string {
 	$all = $mountManager->getAll();
-	out('getAll_count', count($all));
-} catch (\Throwable $e) {
-	out('getAll_fail', get_class($e) . ': ' . $e->getMessage());
-	$all = [];
-}
+	return (string)count($all);
+});
 
-// print every mount we know about, with all the id flavours
 $printed = [];
 foreach ([['getMountsIn', $mountsIn], ['getAll', $all]] as [$source, $list]) {
 	foreach ($list as $i => $mount) {
 		if (!($mount instanceof \OCP\Files\Mount\IMountPoint)) {
 			continue;
 		}
-		$key = $source . ':' . $i . ':' . $mount->getMountPoint();
+		$key = $source . ':' . $mount->getMountPoint();
 		if (isset($printed[$key])) {
 			continue;
 		}
@@ -132,150 +130,132 @@ foreach ([['getMountsIn', $mountsIn], ['getAll', $all]] as [$source, $list]) {
 			. ' | numericStorageId=' . var_export($mount->getNumericStorageId(), true)
 			. ' | mountType=' . $mount->getMountType()
 			. ' | provider=' . $mount->getMountProvider());
-		try {
+		attempt('mount_storage', static function () use ($mount, $source): string {
 			$storage = $mount->getStorage();
-			out('mount_storage', $source . ' | class=' . ($storage === null ? 'null' : get_class($storage))
+			return $source . ' | class=' . ($storage === null ? 'null' : get_class($storage))
 				. ' | getId=' . ($storage?->getId() ?? 'null')
-				. ' | cacheNumeric=' . ($storage === null ? 'null' : $storage->getCache()->getNumericStorageId()));
-		} catch (\Throwable $e) {
-			out('mount_storage_fail', $source . ' | ' . get_class($e) . ': ' . $e->getMessage());
-		}
+				. ' | cacheNumeric=' . ($storage === null ? 'null' : $storage->getCache()->getNumericStorageId());
+		});
 	}
 }
 
 // --------------------------------------------------- path resolution ways
 section('3. path resolution');
-foreach ($mountsIn as $i => $mount) {
+$externalMount = null;
+foreach ($mountsIn as $mount) {
 	if (!($mount instanceof \OCP\Files\Mount\IMountPoint)) {
 		continue;
 	}
 	$mountPoint = (string)$mount->getMountPoint();
-	$prefix = $userFolder->getPath() . '/';   // e.g. /admin/files/
+	$prefix = $userFolder->getPath() . '/';
 	$relative = str_starts_with($mountPoint, $prefix)
 		? substr($mountPoint, strlen($prefix))
 		: null;
 	out('mount_rel', $mountPoint . ' | relative=' . var_export($relative, true));
 
-	// A: user folder + ltrim(mountPoint)  <- the plan's original写法
-	try {
+	attempt('A_userFolder_ltrim', static function () use ($userFolder, $mountPoint): string {
 		$node = $userFolder->get(ltrim($mountPoint, '/'));
-		out('A_userFolder_ltrim', 'OK ' . $node->getPath());
-	} catch (\Throwable $e) {
-		out('A_userFolder_ltrim', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
-	}
-
-	// B: root folder + raw mount point
-	try {
+		return 'OK ' . $node->getPath();
+	});
+	attempt('B_rootFolder_mountPoint', static function () use ($rootFolder, $mountPoint): string {
 		$node = $rootFolder->get($mountPoint);
-		out('B_rootFolder_mountPoint', 'OK ' . $node->getPath());
-	} catch (\Throwable $e) {
-		out('B_rootFolder_mountPoint', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
-	}
-
-	// C: user folder + path relative to the user home
+		return 'OK ' . $node->getPath();
+	});
 	if ($relative !== null) {
-		try {
+		attempt('C_userFolder_relative', static function () use ($userFolder, $relative): string {
 			$node = $userFolder->get($relative);
-			out('C_userFolder_relative', 'OK ' . $node->getPath() . ' class=' . get_class($node));
-		} catch (\Throwable $e) {
-			out('C_userFolder_relative', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
-		}
+			return 'OK ' . $node->getPath() . ' class=' . get_class($node);
+		});
 	}
-
-	// D: root folder + ltrim(mountPoint)
-	try {
+	attempt('D_rootFolder_ltrim', static function () use ($rootFolder, $mountPoint): string {
 		$node = $rootFolder->get(ltrim($mountPoint, '/'));
-		out('D_rootFolder_ltrim', 'OK ' . $node->getPath());
-	} catch (\Throwable $e) {
-		out('D_rootFolder_ltrim', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
-	}
-
-	// E: findByStorageId round trip
-	try {
+		return 'OK ' . $node->getPath();
+	});
+	attempt('E_findByStorageId', static function () use ($mountManager, $mount): string {
 		$byId = $mountManager->findByStorageId((string)$mount->getStorageId());
-		out('E_findByStorageId', 'count=' . count($byId) . ' points=' . implode(',', array_map(
+		return 'count=' . count($byId) . ' points=' . implode(',', array_map(
 			static fn ($m) => (string)$m->getMountPoint(),
 			$byId,
-		)));
-	} catch (\Throwable $e) {
-		out('E_findByStorageId', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
+		));
+	});
+
+	// the external mount is the one whose storage id is not a home storage
+	$storageId = (string)$mount->getStorageId();
+	if ($relative !== null && str_starts_with($storageId, 'local::')) {
+		$externalMount = $mount;
 	}
 }
+out('external_mount_found', $externalMount === null ? 'no' : $externalMount->getMountPoint());
 
 // --------------------------------------------- Question 3: scan('') on mount
 section('4. scan on the mount root');
-foreach ($mountsIn as $i => $mount) {
-	if (!($mount instanceof \OCP\Files\Mount\IMountPoint)) {
-		continue;
+$cacheBefore = [];
+attempt('filecache_before', static function () use ($db, &$cacheBefore): string {
+	$qb = $db->getQueryBuilder();
+	$result = $qb->select('fc.name', 'fc.path')->from('filecache')->executeQuery();
+	$lines = [];
+	while (($row = $result->fetch()) !== false) {
+		$lines[] = (string)$row['name'] . '@' . (string)$row['path'];
+		$cacheBefore[] = (string)$row['name'];
 	}
-	$mountPoint = (string)$mount->getMountPoint();
+	$result->closeCursor();
+	return implode(' ;; ', $lines);
+});
+
+if ($externalMount !== null) {
 	$prefix = $userFolder->getPath() . '/';
-	$relative = str_starts_with($mountPoint, $prefix)
-		? substr($mountPoint, strlen($prefix))
-		: null;
-	if ($relative === null) {
-		continue;
-	}
-	try {
+	$relative = substr((string)$externalMount->getMountPoint(), strlen($prefix));
+	$node = null;
+	attempt('resolve_mount_node', static function () use ($userFolder, $relative, &$node): string {
 		$node = $userFolder->get($relative);
-	} catch (\Throwable $e) {
-		out('scan_skip', $mountPoint . ' | ' . $e->getMessage());
-		continue;
-	}
-	if (!($node instanceof \OCP\Files\Folder)) {
-		out('scan_skip', $mountPoint . ' | not a folder (' . get_class($node) . ')');
-		continue;
-	}
-	out('scan_target', $node->getPath());
-	try {
-		$storage = $node->getStorage();
-		out('scan_storage', get_class($storage) . ' | getId=' . $storage->getId()
-			. ' | cacheNumeric=' . $storage->getCache()->getNumericStorageId());
-		$scanner = $storage->getScanner();
-		out('scanner_class', get_class($scanner));
-	} catch (\Throwable $e) {
-		out('scan_prep_fail', get_class($e) . ': ' . $e->getMessage());
-		continue;
-	}
-	try {
-		$scanner->scan('');
-		out('scan_empty', 'OK');
-	} catch (\Throwable $e) {
-		out('scan_empty', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
-	}
-	try {
-		$scanner->scan('/', \OCP\Files\Cache\IScanner::SCAN_RECURSIVE);
-		out('scan_slash', 'OK');
-	} catch (\Throwable $e) {
-		out('scan_slash', 'FAIL ' . get_class($e) . ': ' . $e->getMessage());
+		return 'OK ' . $node->getPath() . ' class=' . get_class($node);
+	});
+	if ($node instanceof \OCP\Files\Folder) {
+		attempt('scan_storage', static function () use ($node): string {
+			$storage = $node->getStorage();
+			return get_class($storage) . ' | getId=' . $storage->getId()
+				. ' | cacheNumeric=' . $storage->getCache()->getNumericStorageId();
+		});
+		attempt('scanner_class', static function () use ($node): string {
+			return get_class($node->getStorage()->getScanner());
+		});
+		attempt('scan_empty', static function () use ($node): string {
+			$node->getStorage()->getScanner()->scan('');
+			return 'OK';
+		});
+		attempt('scan_slash', static function () use ($node): string {
+			$node->getStorage()->getScanner()->scan('/', \OCP\Files\Cache\IScanner::SCAN_RECURSIVE);
+			return 'OK';
+		});
 	}
 }
 
-// ------------------------------ what does the mount root folder list now?
+attempt('filecache_after', static function () use ($db): string {
+	$qb = $db->getQueryBuilder();
+	$result = $qb->select('fc.name', 'fc.path')->from('filecache')->executeQuery();
+	$lines = [];
+	while (($row = $result->fetch()) !== false) {
+		$lines[] = (string)$row['name'] . '@' . (string)$row['path'];
+	}
+	$result->closeCursor();
+	return implode(' ;; ', $lines);
+});
+
 section('5. mount root listing after the scan');
-foreach ($mountsIn as $i => $mount) {
-	if (!($mount instanceof \OCP\Files\Mount\IMountPoint)) {
-		continue;
-	}
-	$mountPoint = (string)$mount->getMountPoint();
+if ($externalMount !== null) {
 	$prefix = $userFolder->getPath() . '/';
-	$relative = str_starts_with($mountPoint, $prefix)
-		? substr($mountPoint, strlen($prefix))
-		: null;
-	if ($relative === null) {
-		continue;
-	}
-	try {
+	$relative = substr((string)$externalMount->getMountPoint(), strlen($prefix));
+	attempt('listing', static function () use ($userFolder, $relative): string {
 		$node = $userFolder->get($relative);
 		if (!($node instanceof \OCP\Files\Folder)) {
-			continue;
+			return 'not a folder';
 		}
+		$lines = [];
 		foreach ($node->getDirectoryListing() as $child) {
-			out('child', $child->getName() . ' | size=' . $child->getSize() . ' | mime=' . $child->getMimetype());
+			$lines[] = $child->getName() . ' size=' . $child->getSize() . ' mime=' . $child->getMimetype();
 		}
-	} catch (\Throwable $e) {
-		out('listing_fail', get_class($e) . ': ' . $e->getMessage());
-	}
+		return implode(' ;; ', $lines);
+	});
 }
 
 section('done');

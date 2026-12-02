@@ -9,9 +9,26 @@ use OCP\IAppConfig;
 
 /** Typed access to the app configuration and its defaults. */
 class Settings {
-	public const DEFAULT_MIME_TYPES = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif';
+	/**
+	 * The types that are indexed by default.
+	 *
+	 * The image types are the ones the OCR engine has always handled; the
+	 * document types are the ones the extractor (/v1/extract) can read.
+	 * Removing an image type here would silently stop indexing it, so the
+	 * list is additive.
+	 */
+	public const DEFAULT_MIME_TYPES = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif,'
+		. 'application/pdf,text/plain,text/markdown,text/csv,'
+		. 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 	public const DEFAULT_MAX_SIDE = 1024;
-	public const DEFAULT_MIN_SIZE = 4096;
+	/**
+	 * Documents are often far smaller than an image (a one line note is a few
+	 * hundred bytes), so the global minimum is 0. Images keep a floor of their
+	 * own, see imageMinSize().
+	 */
+	public const DEFAULT_MIN_SIZE = 0;
+	/** Icons and thumbnails are not worth an OCR round trip. */
+	public const DEFAULT_IMAGE_MIN_SIZE = 4096;
 	public const DEFAULT_MAX_SIZE = 31457280;
 
 	public function __construct(
@@ -44,8 +61,47 @@ class Settings {
 		)));
 	}
 
+	/** @return string[] the image types that go through the OCR engine */
+	public function imageMimeTypes(): array {
+		return array_values(array_filter(
+			$this->mimeTypes(),
+			static fn (string $mime): bool => str_starts_with($mime, 'image/'),
+		));
+	}
+
+	/** @return string[] the document types that go through the extractor */
+	public function documentMimeTypes(): array {
+		return array_values(array_filter(
+			$this->mimeTypes(),
+			static fn (string $mime): bool => !str_starts_with($mime, 'image/'),
+		));
+	}
+
+	/**
+	 * The host paths whose files may be indexed, e.g. `/mnt/external`.
+	 *
+	 * Empty means every storage the user can reach is allowed.
+	 *
+	 * @return string[]
+	 */
+	public function mounts(): array {
+		$value = $this->config->getValueString(Application::APP_ID, 'mounts', '');
+		return array_values(array_filter(array_map(
+			static fn (string $mount): string => rtrim(trim($mount), '/'),
+			explode(',', $value),
+		)));
+	}
+
 	public function minSize(): int {
 		return max(0, $this->int('min_size', self::DEFAULT_MIN_SIZE));
+	}
+
+	/**
+	 * The floor for images. A global min_size is honoured on top of it, so
+	 * raising min_size also raises the floor for images.
+	 */
+	public function imageMinSize(): int {
+		return max($this->minSize(), $this->int('image_min_size', self::DEFAULT_IMAGE_MIN_SIZE));
 	}
 
 	public function maxSize(): int {

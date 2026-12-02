@@ -27,7 +27,7 @@ class Indexer {
 	) {
 	}
 
-	/** Cheap test used on every file event: an image type in a user's files. */
+	/** Cheap test used on every file event: an indexed type in a user's files. */
 	public function candidate(Node $node): bool {
 		return $node instanceof File
 			&& preg_match('#^/[^/]+/files/#', $node->getPath()) === 1
@@ -37,10 +37,25 @@ class Indexer {
 	/** @return string|null why the file is left out, null when it is indexed */
 	public function exclusion(File $file): ?string {
 		if (!$this->candidate($file)) {
-			return 'not an indexed image type';
+			return 'not an indexed file type';
 		}
 		$size = $file->getSize();
-		if ($size < $this->settings->minSize()) {
+		// Images have a floor of their own (icons and thumbnails are not worth
+		// an OCR round trip); documents are usually small and are not held
+		// back by the global minimum.
+		$isImage = $this->isImage($file);
+		if (!$isImage && !in_array(
+			strtolower($file->getMimetype()),
+			$this->settings->documentMimeTypes(),
+			true,
+		)) {
+			// Neither the OCR engine nor the extractor can read it.
+			return 'not an indexed file type';
+		}
+		$floor = $isImage
+			? $this->settings->imageMinSize()
+			: $this->settings->minSize();
+		if ($size < $floor) {
 			return 'smaller than the minimum size';
 		}
 		if ($size > $this->settings->maxSize()) {
@@ -59,26 +74,30 @@ class Indexer {
 	}
 
 	/**
-	 * Queues the images below a folder.
+	 * Queues the indexed files below a folder.
 	 *
 	 * @return array{queued: int, unchanged: int}
 	 */
 	public function enqueueFolder(Folder $folder, bool $force): array {
 		$stats = ['queued' => 0, 'unchanged' => 0];
-		foreach ($folder->searchByMime('image') as $node) {
-			if (!$this->candidate($node)) {
-				continue;
+		// Folder::searchByMime() takes a single mime type, so every type of
+		// the whitelist is asked for on its own.
+		foreach ($this->settings->mimeTypes() as $mimeType) {
+			foreach ($folder->searchByMime($mimeType) as $node) {
+				if (!$this->candidate($node)) {
+					continue;
+				}
+				$row = $this->store->get($node->getId());
+				if (!$force && $row !== null && (
+					(int)$row['status'] === IndexStore::PENDING
+					|| ((int)$row['status'] !== IndexStore::FAILED && $row['etag'] === $node->getEtag())
+				)) {
+					$stats['unchanged']++;
+					continue;
+				}
+				$this->store->enqueue($node->getId(), IndexStore::BACKLOG);
+				$stats['queued']++;
 			}
-			$row = $this->store->get($node->getId());
-			if (!$force && $row !== null && (
-				(int)$row['status'] === IndexStore::PENDING
-				|| ((int)$row['status'] !== IndexStore::FAILED && $row['etag'] === $node->getEtag())
-			)) {
-				$stats['unchanged']++;
-				continue;
-			}
-			$this->store->enqueue($node->getId(), IndexStore::BACKLOG);
-			$stats['queued']++;
 		}
 		return $stats;
 	}
@@ -140,8 +159,12 @@ class Indexer {
 			return ['skipped', $reason];
 		}
 		$etag = $file->getEtag();
+		$isImage = $this->isImage($file);
 		try {
-			$result = $this->client->recognise($file->getContent(), $file->getMimetype());
+			$content = $file->getContent();
+			$result = $isImage
+				? $this->client->recognise($content, $file->getMimetype())
+				: $this->client->extract($content, $file->getMimetype());
 		} catch (OcrTooLarge $e) {
 			$this->store->finish($fileId, $item['claim'], [
 				'status' => IndexStore::SKIPPED, 'etag' => $etag, 'last_error' => mb_substr($e->getMessage(), 0, 1000),
@@ -162,10 +185,13 @@ class Indexer {
 			// Unreadable storage or an image the service refuses.
 			return $this->retryLater($item, $e->getMessage());
 		}
-		$text = implode("\n", array_filter(array_map(
-			static fn (array $line): string => trim((string)($line['text'] ?? '')),
-			$result['lines'],
-		), static fn (string $line): bool => $line !== ''));
+		$text = $isImage
+			? implode("\n", array_filter(array_map(
+				static fn (array $line): string => trim((string)($line['text'] ?? '')),
+				$result['lines'],
+			), static fn (string $line): bool => $line !== ''))
+			: trim((string)($result['text'] ?? ''));
+		$lines = $result['lines'] ?? [];
 		$this->store->finish($fileId, $item['claim'], [
 			'status' => IndexStore::DONE,
 			'etag' => $etag,
@@ -174,11 +200,13 @@ class Indexer {
 			'last_error' => null,
 			'text' => $text,
 			'normalized' => $this->normalizer->normalize($text),
-			'lines' => json_encode($result['lines'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-			'width' => $result['width'],
-			'height' => $result['height'],
+			// A document has no lines unless it was a scanned PDF that went
+			// through the OCR engine.
+			'lines' => $lines === [] ? null : json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+			'width' => $isImage ? $result['width'] : null,
+			'height' => $isImage ? $result['height'] : null,
 		]);
-		return ['done', (string)count($result['lines'])];
+		return ['done', $isImage ? (string)count($lines) : (string)($result['pages'] ?? 0)];
 	}
 
 	/**
@@ -195,6 +223,11 @@ class Indexer {
 			'last_error' => mb_substr($error, 0, 1000),
 		]);
 		return [$final ? 'failed' : 'retry', $error];
+	}
+
+	/** True when the file is handled by the OCR engine and not by the extractor. */
+	private function isImage(File $file): bool {
+		return in_array(strtolower($file->getMimetype()), $this->settings->imageMimeTypes(), true);
 	}
 
 	/** 5 min, 20 min, 80 min, 5 h 20 min. */

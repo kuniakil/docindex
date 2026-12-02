@@ -83,14 +83,18 @@ occ config:app:set docindex ocr_token --value=<same as OCR_TOKEN>
 | `ocr_url` | – | base URL of the OCR service |
 | `ocr_token` | – | shared bearer token |
 | `max_side` | `1024` | longest side in pixels the service recognises on |
-| `mime_types` | JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF | comma separated list |
-| `min_size` | `4096` | smaller files are skipped (icons) |
+| `mime_types` | JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, PDF, plain text, Markdown, CSV, docx | comma separated list |
+| `min_size` | `0` | smaller files are skipped |
+| `image_min_size` | `4096` | smaller images are skipped (icons) |
 | `max_size` | `31457280` | larger files are skipped |
+| `mounts` | – | comma separated list of the host paths that may be indexed; empty means every storage |
 
 ### 4. Index
 
-New and changed images are queued automatically and recognised by the
-background job (Nextcloud must run background jobs with cron).
+New and changed files are queued automatically and read by the
+background job (Nextcloud must run background jobs with cron). Images go
+through the OCR engine (`POST /v1/ocr`), documents (PDF, plain text,
+Markdown, CSV, docx) through the extractor (`POST /v1/extract`).
 
 Existing images:
 

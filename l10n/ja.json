@@ -19,7 +19,7 @@
 		"stored — leave empty to keep": "保存済み（空欄なら変更しません）",
 		"Remove the stored token": "保存済みのトークンを削除する",
 		"Longest side sent to recognition (pixels)": "認識に使う長辺（ピクセル）",
-		"Image types": "画像の種類",
+		"Indexed types": "インデックス対象の種類",
 		"Smallest file (bytes)": "最小ファイルサイズ（バイト）",
 		"Largest file (bytes)": "最大ファイルサイズ（バイト）",
 		"Save": "保存"

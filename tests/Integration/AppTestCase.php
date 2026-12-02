@@ -72,4 +72,16 @@ abstract class AppTestCase extends TestCase {
 			),
 		]);
 	}
+
+	/** Creates a document that is indexed through the extractor. */
+	protected function document(string $uid, string $path, string $name = 'notes.txt', string $content = 'Hello 世界'): File {
+		$folder = $this->rootFolder->getUserFolder($uid);
+		foreach (array_filter(explode('/', $path)) as $part) {
+			$folder = $folder->nodeExists($part) ? $folder->get($part) : $folder->newFolder($part);
+		}
+		if ($folder->nodeExists($name)) {
+			$folder->get($name)->delete();
+		}
+		return $folder->newFile($name, $content);
+	}
 }

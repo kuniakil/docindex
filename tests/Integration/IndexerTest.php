@@ -23,8 +23,43 @@ class IndexerTest extends AppTestCase {
 	}
 
 	public function testOtherFilesAreNotQueued(): void {
-		$file = $this->rootFolder->getUserFolder('alice')->newFile('notes-' . uniqid() . '.txt', str_repeat('x', 8192));
+		$file = $this->rootFolder->getUserFolder('alice')->newFile('notes-' . uniqid() . '.bin', str_repeat('x', 8192));
 		$this->assertNull($this->store->get($file->getId()));
+	}
+
+	public function testDocumentTextIsExtractedAndStored(): void {
+		$file = $this->document('alice', 'docs', 'note.txt', 'Hello 世界');
+		$this->client->expects($this->never())->method('recognise');
+		$this->client->expects($this->once())->method('extract')->willReturn([
+			'mode' => 'text', 'text' => 'Hello 世界', 'lines' => [], 'pages' => 0,
+		]);
+		$this->assertSame(1, $this->indexer->process(0, 0, true)['done']);
+		$row = $this->store->get($file->getId());
+		$this->assertSame(IndexStore::DONE, (int)$row['status']);
+		$this->assertSame('Hello 世界', $row['text']);
+		$this->assertSame('hello世界', $row['normalized']);
+		$this->assertNull($row['width']);
+		$this->assertNull($row['height']);
+		$this->assertNull($row['lines']);
+	}
+
+	public function testDocumentThatIsTooLargeIsSkippedAtOnce(): void {
+		$file = $this->document('alice', 'docs', 'big.txt', 'x');
+		$this->client->expects($this->once())->method('extract')
+			->willThrowException(new OcrTooLarge('body too large'));
+		$this->assertSame(1, $this->indexer->process(0, 0, true)['skipped']);
+		$row = $this->store->get($file->getId());
+		$this->assertSame(IndexStore::SKIPPED, (int)$row['status']);
+		$this->assertSame('body too large', $row['last_error']);
+		$this->assertSame(0, (int)$row['attempts']);
+	}
+
+	public function testBulkIndexQueuesDocumentsToo(): void {
+		$file = $this->document('alice', 'bulkdoc', 'note.txt', 'Hello 世界');
+		$this->store->delete($file->getId());
+		$folder = $this->rootFolder->getUserFolder('alice')->get('bulkdoc');
+		$this->assertSame(['queued' => 1, 'unchanged' => 0], $this->indexer->enqueueFolder($folder, false));
+		$this->assertSame(IndexStore::BACKLOG, (int)$this->store->get($file->getId())['priority']);
 	}
 
 	public function testRecognisedTextIsStoredAndNormalised(): void {

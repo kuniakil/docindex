@@ -45,7 +45,7 @@
 				min="256" max="4096" value="<?php p($_['max_side']); ?>">
 		</p>
 		<p>
-			<label for="docindex_mime_types"><?php p($l->t('Image types')); ?></label><br>
+			<label for="docindex_mime_types"><?php p($l->t('Indexed types')); ?></label><br>
 			<input type="text" id="docindex_mime_types" name="mimeTypes" class="text"
 				style="width: 40em" value="<?php p($_['mime_types']); ?>">
 		</p>

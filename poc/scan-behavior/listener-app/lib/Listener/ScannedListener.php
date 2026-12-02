@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocListener\Listener;
+
+use OCP\EventDispatcher\Event;
+use OCP\EventDispatcher\EventListener;
+use OCP\Files\Events\FileScannedEvent;
+
+/**
+ * Appends every FileScannedEvent to /tmp/poc-events.log inside the container so
+ * the POC can tell apart "the file was discovered" from "the event was emitted".
+ */
+class ScannedListener implements EventListener {
+	public const LOG = '/tmp/poc-events.log';
+
+	public function handle(Event $event): void {
+		if (!$event instanceof FileScannedEvent) {
+			return;
+		}
+		$line = sprintf(
+			"%s\tFileScannedEvent\t%s\n",
+			gmdate('c'),
+			$event->getAbsolutePath()
+		);
+		@file_put_contents(self::LOG, $line, FILE_APPEND);
+	}
+}

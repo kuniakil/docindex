@@ -1,0 +1,90 @@
+name: POC scan behavior
+
+# 拋棄式 POC（工作表 §8 階段 0）：在 GitHub Actions 雲端 runner 驗證
+#   1) 外部儲存（Local backend）在「主機端」新增檔案後，何時會被 Nextcloud 發現？
+#   2) 發現的同時會不會發出 OCP\Files\Events\FileScannedEvent？
+#   3) 主動掃描（occ files:scan / occ files:external:scan）的行為差異
+# 不碰本機、不碰 N100 生產叢集。
+
+on:
+  workflow_dispatch:
+    inputs:
+      p3_sidecar:
+        description: 'P3：另外測 sidecar PP-OCRv5 繁中辨識（較慢，失敗不影響主流程）'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  poc:
+    name: scan-behavior POC
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NC_TAG: nextcloud:35.0.3
+      DB_TAG: mariadb:11.4
+      NC_ADMIN_USER: admin
+      NC_ADMIN_PASS: poc-admin-pass
+      DB_NAME: nextcloud
+      DB_USER: nextcloud
+      DB_PASS: poc-db-pass
+      DB_ROOT: poc-root-pass
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install CJK fonts + ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk imagemagick
+          fc-match -f '%{file}\n' 'Noto Sans CJK TC'
+
+      - name: Stage POC listener app
+        run: |
+          mkdir -p "$RUNNER_TEMP/poclistener"
+          cp -R poc/scan-behavior/listener-app/. "$RUNNER_TEMP/poclistener/"
+          find "$RUNNER_TEMP/poclistener" -type f | sort
+
+      - name: Run POC
+        run: bash poc/scan-behavior/run-poc.sh
+
+      - name: P3 sidecar OCR accuracy (optional)
+        if: ${{ inputs.p3_sidecar }}
+        continue-on-error: true
+        run: |
+          set -u
+          docker rm -f ocr-poc >/dev/null 2>&1 || true
+          docker run -d --name ocr-poc -e OCR_TOKEN=poc-token -p 18080:8080 \
+            ghcr.io/ruruthegeek/nextcloud-ocr-search-service:latest
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:18080/healthz >/dev/null 2>&1; then break; fi
+            sleep 5
+          done
+          echo "--- healthz ---"
+          curl -sS http://127.0.0.1:18080/healthz; echo
+          echo "--- ocr ---"
+          time curl -sS -X POST 'http://127.0.0.1:18080/v1/ocr' \
+            -H 'Authorization: Bearer poc-token' \
+            -H 'Content-Type: image/png' \
+            --data-binary "@$RUNNER_TEMP/ncext/poc-cjk-test.png" | tee p3-ocr.json | head -c 4000
+          echo
+
+      - name: Upload POC artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poc-scan-behavior-results
+          path: |
+            ${{ runner.temp }}/results.txt
+            ${{ runner.temp }}/mounts.txt
+            ${{ runner.temp }}/backends.txt
+            ${{ runner.temp }}/mountpoint.txt
+            ${{ runner.temp }}/mountid.txt
+            p3-ocr.json
+          if-no-files-found: ignore
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f ocr-poc nc nc-db >/dev/null 2>&1 || true

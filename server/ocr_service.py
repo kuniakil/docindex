@@ -33,6 +33,18 @@ from urllib.parse import parse_qs, urlsplit
 import numpy as np
 from PIL import Image, ImageOps
 
+from extract import (
+    ExtractError,
+    UnsupportedType,
+    decode_text,
+    docx_text,
+    is_docx_mime,
+    is_pdf_mime,
+    is_text_mime,
+    pdf_is_scanned,
+    pdf_pages_text,
+)
+
 ENGINE_NAME = 'ppocrv5-mobile'
 MIN_SIDE, MAX_SIDE = 256, 4096
 ORIENTATION_TAG = 274
@@ -198,6 +210,64 @@ class OcrService:
                     'engine': ENGINE_NAME,
                     'seconds': round(time.monotonic() - started, 3)}
 
+    def extract(self, data, content_type, max_side=None):
+        """Text of a document. A PDF without a text layer is rendered and
+        sent through the OCR engine."""
+        side = max_side or self.max_side
+        with self.lock:
+            started = time.monotonic()
+            try:
+                if is_text_mime(content_type):
+                    return {'mode': 'text', 'text': decode_text(data),
+                            'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
+                if is_docx_mime(content_type):
+                    return {'mode': 'text', 'text': docx_text(data),
+                            'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
+                if is_pdf_mime(content_type):
+                    return self._extract_pdf(data, side, started)
+            except ExtractError:
+                raise
+            except UnsupportedType:
+                raise
+            except Exception as error:
+                raise ExtractError(str(error)) from error
+            raise UnsupportedType(f'no extractor for {content_type}')
+
+    def _extract_pdf(self, data, side, started):
+        pages = pdf_pages_text(data)
+        if not pdf_is_scanned(pages):
+            return {'mode': 'text', 'text': '\n'.join(pages),
+                    'pages': len(pages),
+                    'seconds': round(time.monotonic() - started, 3)}
+        lines = self._ocr_pdf_pages(data, side)
+        return {'mode': 'ocr',
+                'text': '\n'.join(line['text'] for line in lines),
+                'lines': lines, 'pages': len(pages),
+                'seconds': round(time.monotonic() - started, 3)}
+
+    def _ocr_pdf_pages(self, data, side):
+        import pypdfium2 as pdfium
+        document = pdfium.PdfDocument(io.BytesIO(data))
+        lines = []
+        try:
+            if self.engine is None:
+                self.engine = self.factory(self.threads)
+            for page in document:
+                image = page.render(scale=2).to_pil().convert('RGB')
+                if max(image.size) > side:
+                    image.thumbnail((side, side), Image.LANCZOS)
+                result = self.engine(np.asarray(image))
+                texts = getattr(result, 'txts', None)
+                if texts:
+                    for text, box, score in zip(texts, result.boxes, result.scores):
+                        lines.append({'text': str(text),
+                                      'box': [[int(x), int(y)] for x, y in box],
+                                      'score': round(float(score), 4)})
+                page.close()
+        finally:
+            document.close()
+        return lines
+
 
 def read_token(env):
     path = env.get('OCR_TOKEN_FILE', '').strip()
@@ -275,7 +345,7 @@ def make_handler(service, token, max_bytes):
         def do_POST(self):
             self.started = time.monotonic()
             url = urlsplit(self.path)
-            if url.path != '/v1/ocr':
+            if url.path not in ('/v1/ocr', '/v1/extract'):
                 return self._error(404, 'not found')
             if not hmac.compare_digest(
                     (self.headers.get('Authorization') or '').encode(),
@@ -289,6 +359,16 @@ def make_handler(service, token, max_bytes):
             data = self.rfile.read(int(length))
             raw = parse_qs(url.query).get('max_side', [None])[0]
             side = clamp_side(raw, service.max_side) if raw else None
+            if url.path == '/v1/extract':
+                content_type = (self.headers.get('Content-Type') or '').split(';')[0].strip()
+                try:
+                    result = service.extract(data, content_type, side)
+                except UnsupportedType as error:
+                    return self._error(415, str(error))
+                except ExtractError as error:
+                    return self._error(422, str(error))
+                self._send(200, result, lines=len(result.get('lines', [])))
+                return
             try:
                 result = service.recognise(data, side)
             except ImageTooLarge as error:

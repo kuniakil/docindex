@@ -26,6 +26,7 @@ TEST_NAME=poc-cjk-test.png
 
 log() { echo "[poc] $*"; }
 occ() { docker exec -u www-data -w /var/www/html "$NC" php occ "$@"; }
+occ_timeout() { local t="$1"; shift; timeout "$t" docker exec -u www-data -w /var/www/html "$NC" php occ "$@"; }
 db()  { docker exec "$DB" mariadb -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -B -e "$1" 2>&1 | grep -v "Using a password"; }
 events() { docker exec "$NC" sh -c "cat $EVENTS 2>/dev/null || true"; }
 evcount() { events | grep -c "$1" || true; }
@@ -135,9 +136,9 @@ done
 [ "$CREATED" -eq 1 ] || { log "external storage create failed"; exit 1; }
 occ files_external:list 2>&1 | tee "${RUNNER_TEMP}/mounts-list.txt" || true
 db "show tables like 'oc_external%'" | tee "${RUNNER_TEMP}/external-tables.txt"
-db "select id, mount_point, mount_id from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
-MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
-[ -z "$MOUNT_ID" ] && MOUNT_ID=$(db "select id from oc_external_mounts limit 1")
+db "describe oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
+MOUNT_ID=$(grep -oE "Storage created with id [0-9]+" "${RUNNER_TEMP}/occ-create-external.log" | grep -oE "[0-9]+" | head -1)
+[ -z "$MOUNT_ID" ] && MOUNT_ID=$(db "select mount_id from oc_external_mounts limit 1")
 echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"
 log "mount id = $MOUNT_ID"
 
@@ -181,32 +182,32 @@ check "T0-before-any-trigger"
 # ------------------------------------------------------------ trigger matrix
 log "T1: cron.php (background jobs, ScanFiles forced due)"
 db "update oc_jobs set last_run=0 where class like '%ScanFiles'"
-timeout 900 occ cron.php > "${RUNNER_TEMP}/occ-cron.log" 2>&1 || true
+occ_timeout 900 cron.php > "${RUNNER_TEMP}/occ-cron.log" 2>&1 || true
 tail -20 "${RUNNER_TEMP}/occ-cron.log"
 sleep 5
 check "T1-cron"
 
 log "T2: background-job:execute ScanFiles"
-timeout 600 occ background-job:execute --class='OCA\Files\BackgroundJob\ScanFiles' \
+occ_timeout 600 background-job:execute --class='OCA\Files\BackgroundJob\ScanFiles' \
   > "${RUNNER_TEMP}/occ-scanfiles.log" 2>&1 || true
 tail -20 "${RUNNER_TEMP}/occ-scanfiles.log"
 sleep 5
 check "T2-scanfiles-background-job"
 
 log "T3: $EXT_NS:scan (files_external 專用掃描)"
-timeout 600 occ "$EXT_NS:scan" "$MOUNT_ID" > "${RUNNER_TEMP}/occ-extscan.log" 2>&1 || true
+occ_timeout 600 "$EXT_NS:scan" "$MOUNT_ID" > "${RUNNER_TEMP}/occ-extscan.log" 2>&1 || true
 tail -20 "${RUNNER_TEMP}/occ-extscan.log"
 sleep 5
 check "T3-files-external-scan"
 
 log "T4: files:scan --path (Utils\\Scanner 主動掃描)"
-timeout 600 occ files:scan --path="$MP" > "${RUNNER_TEMP}/occ-filescan.log" 2>&1 || true
+occ_timeout 600 files:scan --path="$MP" > "${RUNNER_TEMP}/occ-filescan.log" 2>&1 || true
 tail -20 "${RUNNER_TEMP}/occ-filescan.log"
 sleep 5
 check "T4-files-scan-path"
 
 log "T5: files:scan --all (全域主動掃描)"
-timeout 900 occ files:scan --all > "${RUNNER_TEMP}/occ-filescanall.log" 2>&1 || true
+occ_timeout 900 files:scan --all > "${RUNNER_TEMP}/occ-filescanall.log" 2>&1 || true
 tail -20 "${RUNNER_TEMP}/occ-filescanall.log"
 sleep 5
 check "T5-files-scan-all"

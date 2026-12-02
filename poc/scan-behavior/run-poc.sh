@@ -26,7 +26,7 @@ TEST_NAME=poc-cjk-test.png
 
 log() { echo "[poc] $*"; }
 occ() { docker exec -u www-data -w /var/www/html "$NC" php occ "$@"; }
-db()  { docker exec "$DB" mariadb -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -B -e "$1" 2>/dev/null; }
+db()  { docker exec "$DB" mariadb -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -B -e "$1" 2>&1 | grep -v "Using a password"; }
 events() { docker exec "$NC" sh -c "cat $EVENTS 2>/dev/null || true"; }
 evcount() { events | grep -c "$1" || true; }
 
@@ -133,7 +133,9 @@ for auth in 'null::null' 'null' 'none'; do
   fi
 done
 [ "$CREATED" -eq 1 ] || { log "external storage create failed"; exit 1; }
-db "select id, mount_point from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
+occ files_external:list 2>&1 | tee "${RUNNER_TEMP}/mounts-list.txt" || true
+db "show tables like 'oc_external%'" | tee "${RUNNER_TEMP}/external-tables.txt"
+db "select id, mount_point, mount_id from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
 MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
 [ -z "$MOUNT_ID" ] && MOUNT_ID=$(db "select id from oc_external_mounts limit 1")
 echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"

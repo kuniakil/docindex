@@ -79,6 +79,7 @@ OCRサービスはこのアプリのリポジトリの `server/` に `compose.ya
 	</repair-steps>
 	<background-jobs>
 		<job>OCA\OcrSearch\BackgroundJob\ProcessQueue</job>
+		<job>OCA\OcrSearch\BackgroundJob\Reconcile</job>
 	</background-jobs>
 	<commands>
 		<command>OCA\OcrSearch\Command\Index</command>

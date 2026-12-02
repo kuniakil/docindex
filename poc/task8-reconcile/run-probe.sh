@@ -105,10 +105,14 @@ docker cp poc/task8-reconcile/probe.php "$NC":/var/www/html/probe.php >/dev/null
 docker exec -u root "$NC" chown www-data:root /var/www/html/probe.php
 
 log "running the probe"
-docker exec -u www-data -w /var/www/html "$NC" php /var/www/html/probe.php \
-  > "${RUNNER_TEMP}/probe-out.txt" 2>&1
+docker exec -u www-data -w /var/www/html "$NC" php \
+  -d display_errors=1 -d error_reporting=E_ALL \
+  /var/www/html/probe.php > "${RUNNER_TEMP}/probe-stderr.txt" 2>&1
 RC=$?
 log "probe exit code = $RC"
+docker cp "$NC":/var/www/html/probe-out.txt "${RUNNER_TEMP}/probe-out.txt" >/dev/null 2>&1 \
+  || echo "(no probe-out.txt)" > "${RUNNER_TEMP}/probe-out.txt"
+cat "${RUNNER_TEMP}/probe-stderr.txt" | tee -a "$RESULTS"
 cat "${RUNNER_TEMP}/probe-out.txt" | tee -a "$RESULTS"
 
 # --------------------------------------------------- did scan('') find it?

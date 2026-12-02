@@ -3,17 +3,19 @@
 declare(strict_types=1);
 
 /**
- * Throwaway probe for Task 8 (D7 Reconcile) — v4.
+ * Throwaway probe for Task 8 (D7 Reconcile) — v5.
  *
- * v3 answered the mount and scanner questions. v4 answers the question that
- * the rest of the job depends on:
+ * v3 answered the mount/scanner questions, v4 showed that `getAll()` does not
+ * necessarily contain the external mount. v5 asks:
  *
- *   4. Does `Folder::searchByMime()` on a mount root find the files that an
+ *   4. When does the external mount appear: in `getAll()` or only in
+ *      `getMountsIn($userFolder->getPath())`?
+ *   5. Does `Folder::searchByMime()` on the mount root find the files that an
  *      active `scan('')` has just put into the file cache?
  *
- * This is the path the real job takes: scan the storage, then enqueue the
- * folder. If searchByMime() does not see the mount root, the job would find
- * nothing and the whole thing would be pointless.
+ * The second question is the one the whole job stands on: the job scans the
+ * storage and then calls `Indexer::enqueueFolder()`, which uses
+ * `searchByMime()`. If that returns nothing, the job finds nothing.
  */
 
 require_once '/var/www/html/lib/base.php';
@@ -61,6 +63,20 @@ function attempt(string $label, callable $fn): void {
 	}
 }
 
+/** The mounts of one source, one line each. */
+function describe(string $source, array $mounts): string {
+	$lines = [];
+	foreach ($mounts as $mount) {
+		if (!($mount instanceof \OCP\Files\Mount\IMountPoint)) {
+			continue;
+		}
+		$lines[] = $source . ' | mountPoint=' . $mount->getMountPoint()
+			. ' | storageId=' . var_export($mount->getStorageId(), true)
+			. ' | mountType=' . var_export($mount->getMountType(), true);
+	}
+	return implode(' ;; ', $lines);
+}
+
 $server = \OC::$server;
 
 $mountManager = $server->get(\OCP\Files\Mount\IMountManager::class);
@@ -90,36 +106,64 @@ if (!($userFolder instanceof \OCP\Files\Folder)) {
 	exit(3);
 }
 
-// ---------------------------------------------------- the external mount
-section('1. the external mount');
-$mount = null;
-attempt('find_external_mount', static function () use ($mountManager, &$mount): string {
-	foreach ($mountManager->getAll() as $candidate) {
-		if (!($candidate instanceof \OCP\Files\Mount\IMountPoint)) {
-			continue;
-		}
-		if ($candidate->getMountType() === 'external') {
-			$mount = $candidate;
-			return 'mountPoint=' . $candidate->getMountPoint()
-				. ' | storageId=' . var_export($candidate->getStorageId(), true)
-				. ' | numericStorageId=' . var_export($candidate->getNumericStorageId(), true);
-		}
-	}
-	return 'none found';
+// ------------------------------------------ when does the mount show up?
+section('1. getAll() before any mount setup');
+attempt('getAll_count_before', static function () use ($mountManager): string {
+	return (string)count($mountManager->getAll());
 });
-if ($mount === null) {
-	out('FATAL', 'no external mount');
+attempt('getAll_before', static function () use ($mountManager): string {
+	return describe('getAll', $mountManager->getAll());
+});
+
+section('2. getMountsIn() of the user home');
+$mountsIn = [];
+attempt('getMountsIn_count', static function () use ($rootFolder, $userFolder, &$mountsIn): string {
+	$mountsIn = $rootFolder->getMountsIn($userFolder->getPath());
+	return (string)count($mountsIn);
+});
+attempt('getMountsIn', static fn () => describe('getMountsIn', $mountsIn));
+
+section('3. getAll() after the mount setup');
+attempt('getAll_count_after', static function () use ($mountManager): string {
+	return (string)count($mountManager->getAll());
+});
+attempt('getAll_after', static function () use ($mountManager): string {
+	return describe('getAll', $mountManager->getAll());
+});
+
+// --------------------------------------------------- the external mount
+$external = null;
+foreach ($mountsIn as $mount) {
+	if ($mount instanceof \OCP\Files\Mount\IMountPoint
+		&& $mount->getMountType() === 'external') {
+		$external = $mount;
+		break;
+	}
+}
+if ($external === null) {
+	out('FATAL', 'no external mount in getMountsIn');
 	exit(4);
 }
+out('external_mount', 'mountPoint=' . $external->getMountPoint()
+	. ' | storageId=' . var_export($external->getStorageId(), true)
+	. ' | numericStorageId=' . var_export($external->getNumericStorageId(), true));
 
-// The path the real job uses: the mount point is a path in the root of the
-// file system, so it is trimmed and resolved against the root folder.
-$relative = trim((string)$mount->getMountPoint(), '/');
+section('4. findByStorageId()');
+attempt('findByStorageId', static function () use ($mountManager, $external): string {
+	return describe('findByStorageId', $mountManager->findByStorageId((string)$external->getStorageId()));
+});
+
+// ------------------------------------------------- how to resolve a node
+section('5. resolving the mount node');
+$prefix = $userFolder->getPath() . '/';
+$relative = str_starts_with((string)$external->getMountPoint(), $prefix)
+	? substr((string)$external->getMountPoint(), strlen($prefix))
+	: '';
 out('relative_path', $relative);
 
 $node = null;
-attempt('resolve_mount_node', static function () use ($rootFolder, $relative, &$node): string {
-	$node = $rootFolder->get($relative);
+attempt('resolve_via_userFolder', static function () use ($userFolder, $relative, &$node): string {
+	$node = $userFolder->get($relative);
 	return 'OK path=' . $node->getPath() . ' class=' . get_class($node);
 });
 if (!($node instanceof \OCP\Files\Folder)) {
@@ -128,7 +172,7 @@ if (!($node instanceof \OCP\Files\Folder)) {
 }
 
 // ------------------------------------------------- what is known already
-section('2. before the scan');
+section('6. before the scan');
 attempt('searchByMime_before', static function () use ($node): string {
 	$names = [];
 	foreach ($node->searchByMime('text/plain') as $child) {
@@ -145,7 +189,7 @@ attempt('listing_before', static function () use ($node): string {
 });
 
 // ------------------------------------------------------------- the scan
-section('3. the active scan');
+section('7. the active scan');
 attempt('scanner_class', static function () use ($node): string {
 	return get_class($node->getStorage()->getScanner());
 });
@@ -155,7 +199,7 @@ attempt('scan_empty', static function () use ($node): string {
 });
 
 // ------------------------------------------------- what the scan brought
-section('4. after the scan');
+section('8. after the scan');
 attempt('searchByMime_after', static function () use ($node): string {
 	$names = [];
 	foreach ($node->searchByMime('text/plain') as $child) {
@@ -189,7 +233,7 @@ attempt('FIND_new_file_is_searchable', static function () use ($node): string {
 });
 
 // The mime types the app indexes, one by one, the way Indexer does it.
-section('5. the mime types of the app');
+section('9. the mime types of the app');
 attempt('searchByMime_all', static function () use ($node): string {
 	$all = [];
 	foreach (['text/plain', 'image/jpeg', 'application/pdf'] as $mime) {
@@ -200,6 +244,16 @@ attempt('searchByMime_all', static function () use ($node): string {
 		$all[] = $mime . '=[' . implode(',', $names) . ']';
 	}
 	return implode(' ', $all);
+});
+
+// The candidate() test of the Indexer: the path must look like a user file.
+section('10. the path shape');
+attempt('paths', static function () use ($node): string {
+	$paths = [];
+	foreach ($node->searchByMime('text/plain') as $child) {
+		$paths[] = $child->getPath();
+	}
+	return implode(' ;; ', $paths);
 });
 
 section('done');

@@ -6,6 +6,7 @@ namespace OCA\OcrSearch\Tests\Integration;
 
 use OCA\OcrSearch\Db\IndexStore;
 use OCA\OcrSearch\Service\Indexer;
+use OCA\OcrSearch\Service\MountScope;
 use OCA\OcrSearch\Service\Normalizer;
 use OCA\OcrSearch\Service\OcrClient;
 use OCA\OcrSearch\Service\Settings;
@@ -33,6 +34,7 @@ abstract class AppTestCase extends TestCase {
 			$this->client,
 			Server::get(Normalizer::class),
 			Server::get(Settings::class),
+			Server::get(MountScope::class),
 			$this->rootFolder,
 			Server::get(LoggerInterface::class),
 		);

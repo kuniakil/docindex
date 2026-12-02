@@ -22,6 +22,7 @@ class Indexer {
 		private OcrClient $client,
 		private Normalizer $normalizer,
 		private Settings $settings,
+		private MountScope $scope,
 		private IRootFolder $rootFolder,
 		private LoggerInterface $logger,
 	) {
@@ -38,6 +39,12 @@ class Indexer {
 	public function exclusion(File $file): ?string {
 		if (!$this->candidate($file)) {
 			return 'not an indexed file type';
+		}
+		// The scope check comes before any size or marker check: a file
+		// outside the configured mounts must not cost any extra I/O.
+		$scopeReason = $this->scope->reason($file);
+		if ($scopeReason !== null) {
+			return $scopeReason;
 		}
 		$size = $file->getSize();
 		// Images have a floor of their own (icons and thumbnails are not worth

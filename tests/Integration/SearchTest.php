@@ -37,7 +37,8 @@ class SearchTest extends AppTestCase {
 			static fn (string $text): array => ['text' => $text, 'box' => [], 'score' => 1.0], $lines)]);
 		(new \OCA\OcrSearch\Service\Indexer(
 			$this->store, $client, Server::get(\OCA\OcrSearch\Service\Normalizer::class),
-			Server::get(\OCA\OcrSearch\Service\Settings::class), $this->rootFolder,
+			Server::get(\OCA\OcrSearch\Service\Settings::class),
+			Server::get(\OCA\OcrSearch\Service\MountScope::class), $this->rootFolder,
 			Server::get(\Psr\Log\LoggerInterface::class),
 		))->process(0, 0, true);
 		return $file;

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace OCA\PocListener\Listener;
 
 use OCP\EventDispatcher\Event;
-use OCP\EventDispatcher\EventListener;
+use OCP\EventDispatcher\IEventListener;
 use OCP\Files\Events\FileScannedEvent;
 
 /**
  * Appends every FileScannedEvent to /tmp/poc-events.log inside the container so
  * the POC can tell apart "the file was discovered" from "the event was emitted".
  */
-class ScannedListener implements EventListener {
+class ScannedListener implements IEventListener {
 	public const LOG = '/tmp/poc-events.log';
 
 	public function handle(Event $event): void {

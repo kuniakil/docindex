@@ -1,19 +1,17 @@
 import io
 import unittest
 
-from fixtures import BLANK_PDF, TEXT_PDF
-
 from extract import (
     ExtractError,
-    UnsupportedType,
     decode_text,
     docx_text,
-    pdf_pages_text,
-    pdf_is_scanned,
-    is_text_mime,
     is_docx_mime,
     is_pdf_mime,
+    is_text_mime,
+    pdf_is_scanned,
+    pdf_pages_text,
 )
+from fixtures import BLANK_PDF, TEXT_PDF
 
 TEXT = 'Hello 世界 繁體中文'
 

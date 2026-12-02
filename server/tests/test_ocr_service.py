@@ -13,9 +13,8 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from PIL import Image
-
 from fixtures import BLANK_PDF, TEXT_PDF
+from PIL import Image
 
 SOURCE = Path(__file__).resolve().parents[1] / 'ocr_service.py'
 spec = importlib.util.spec_from_file_location('ocr_service', SOURCE)
@@ -273,7 +272,7 @@ class ExtractHttpTests(ServiceCase):
                          path='/v1/extract', **kwargs)
 
     def test_extract_text_plain(self):
-        status, body, _ = self.post_extract('Hello 世界'.encode('utf-8'),
+        status, body, _ = self.post_extract('Hello 世界'.encode(),
                                             'text/plain')
         self.assertEqual(status, 200)
         self.assertEqual(body['mode'], 'text')

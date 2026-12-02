@@ -31,8 +31,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
-from PIL import Image, ImageOps
-
 from extract import (
     ExtractError,
     UnsupportedType,
@@ -44,6 +42,7 @@ from extract import (
     pdf_is_scanned,
     pdf_pages_text,
 )
+from PIL import Image, ImageOps
 
 ENGINE_NAME = 'ppocrv5-mobile'
 MIN_SIDE, MAX_SIDE = 256, 4096

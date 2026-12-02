@@ -18,7 +18,7 @@ class Clear extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('ocr_search:clear')
+		$this->setName('docindex:clear')
 			->setDescription('Delete all recognised text and the queue (the images are not touched)')
 			->addOption('yes', 'y', InputOption::VALUE_NONE, 'Required: confirms that the index is to be deleted');
 	}

@@ -8779,15 +8779,15 @@ ${message.stack}`;
   var dist_default = cancelableClient;
 
   // src/sidebar.js
-  var TAG = "ocr_search-files-sidebar-tab";
+  var TAG = "docindex-files-sidebar-tab";
   var ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 3h5v2H5v3H3V3zm13 0h5v5h-2V5h-3V3zM3 16h2v3h3v2H3v-5zm16 0h2v5h-5v-2h3v-3zM7 8h10v2H7V8zm0 3h10v2H7v-2zm0 3h6v2H7v-2z"/></svg>';
   var STATUS = {
-    pending: () => translate("ocr_search", "Waiting for recognition"),
-    failed: () => translate("ocr_search", "Recognition failed"),
-    skipped: () => translate("ocr_search", "Not indexed"),
-    none: () => translate("ocr_search", "Not indexed"),
-    empty: () => translate("ocr_search", "No text found"),
-    error: () => translate("ocr_search", "Could not load the text")
+    pending: () => translate("docindex", "Waiting for recognition"),
+    failed: () => translate("docindex", "Recognition failed"),
+    skipped: () => translate("docindex", "Not indexed"),
+    none: () => translate("docindex", "Not indexed"),
+    empty: () => translate("docindex", "No text found"),
+    error: () => translate("docindex", "Could not load the text")
   };
   async function copy(text2) {
     try {
@@ -8801,7 +8801,7 @@ ${message.stack}`;
       document.execCommand("copy");
       area.remove();
     }
-    window.OCP?.Toast?.success?.(translate("ocr_search", "Copied"));
+    window.OCP?.Toast?.success?.(translate("docindex", "Copied"));
   }
   var _node, _active, _loaded, _OcrSearchTab_instances, load_fn;
   var OcrSearchTab = class extends HTMLElement {
@@ -8843,7 +8843,7 @@ ${message.stack}`;
     this.replaceChildren();
     let data;
     try {
-      data = (await dist_default.get(generateUrl("/apps/ocr_search/api/v1/text/{fileId}", { fileId }))).data;
+      data = (await dist_default.get(generateUrl("/apps/docindex/api/v1/text/{fileId}", { fileId }))).data;
     } catch (error) {
       data = { status: "error", text: "" };
     }
@@ -8860,7 +8860,7 @@ ${message.stack}`;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button";
-    button.textContent = translate("ocr_search", "Copy text");
+    button.textContent = translate("docindex", "Copy text");
     button.addEventListener("click", () => copy(data.text));
     const text2 = document.createElement("pre");
     text2.textContent = data.text;
@@ -8868,8 +8868,8 @@ ${message.stack}`;
     this.replaceChildren(button, text2);
   };
   registerSidebarTab({
-    id: "ocr_search",
-    displayName: translate("ocr_search", "Text"),
+    id: "docindex",
+    displayName: translate("docindex", "Text"),
     iconSvgInline: ICON,
     order: 60,
     tagName: TAG,

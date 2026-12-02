@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stateless OCR service for the ocr_search Nextcloud app.
+"""Stateless OCR service for the docindex Nextcloud app.
 
 POST one image to /v1/ocr with a bearer token and get recognised text lines
 with boxes back. Engine: PP-OCRv5 mobile through RapidOCR + ONNX Runtime.

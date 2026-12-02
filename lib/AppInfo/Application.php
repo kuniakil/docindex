@@ -17,7 +17,7 @@ use OCP\Files\Events\Node\NodeCreatedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'ocr_search';
+	public const APP_ID = 'docindex';
 
 	public function __construct() {
 		parent::__construct(self::APP_ID);

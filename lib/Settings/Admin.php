@@ -23,7 +23,7 @@ class Admin implements IDelegatedSettings {
 	}
 
 	public function getForm(): TemplateResponse {
-		return new TemplateResponse('ocr_search', 'admin', [
+		return new TemplateResponse('docindex', 'admin', [
 			'ocr_url' => $this->settings->url(),
 			'token_set' => $this->settings->token() !== '',
 			'max_side' => $this->settings->maxSide(),
@@ -31,13 +31,13 @@ class Admin implements IDelegatedSettings {
 			'min_size' => $this->settings->minSize(),
 			'max_size' => $this->settings->maxSize(),
 			'counts' => $this->store->counts(),
-			'status' => (string)$this->request->getParam('ocr_search', ''),
-			'save_url' => $this->url->linkToRoute('ocr_search.settings.save'),
+			'status' => (string)$this->request->getParam('docindex', ''),
+			'save_url' => $this->url->linkToRoute('docindex.settings.save'),
 		]);
 	}
 
 	public function getSection(): string {
-		return 'ocr_search';
+		return 'docindex';
 	}
 
 	public function getPriority(): int {
@@ -49,6 +49,6 @@ class Admin implements IDelegatedSettings {
 	}
 
 	public function getAuthorizedAppConfig(): array {
-		return ['ocr_search' => ['/.*/']];
+		return ['docindex' => ['/.*/']];
 	}
 }

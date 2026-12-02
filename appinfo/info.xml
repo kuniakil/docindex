@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-	<id>ocr_search</id>
+	<id>docindex</id>
 	<name>OCR Search</name>
 	<name lang="ja">OCR検索</name>
 	<summary>Find images by the text inside them</summary>
@@ -13,7 +13,7 @@ screenshots first of all, and also photos of notes, signs and documents.
 Images are recognised by a small OCR service that runs next to Nextcloud
 (PP-OCRv5 through ONNX Runtime, CPU only, under 1 GiB of memory). New and
 changed images are indexed automatically by the background job; existing
-images are indexed with `occ ocr_search:index` and `occ ocr_search:process`,
+images are indexed with `occ docindex:index` and `occ docindex:process`,
 which can be scheduled at night and limited in runtime. The recognised text is
 shown in a tab of the file sidebar and can be copied.
 
@@ -38,8 +38,8 @@ by the administrator. No other data is transmitted.
 
 認識はNextcloudの隣で動く小さなOCRサービスが行います（PP-OCRv5／ONNX
 Runtime、CPUのみ、メモリ1GiB未満）。新しい画像と更新された画像はバック
-グラウンドジョブが自動で索引します。既存の画像は `occ ocr_search:index` と
-`occ ocr_search:process` で索引でき、夜間に実行したり実行時間を制限したり
+グラウンドジョブが自動で索引します。既存の画像は `occ docindex:index` と
+`occ docindex:process` で索引でき、夜間に実行したり実行時間を制限したり
 できます。認識した文字はファイルのサイドバーのタブに表示され、コピーできます。
 
 検索結果に出るのは、検索した利用者がアクセスできるファイルだけです。OCR

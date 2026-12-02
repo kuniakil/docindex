@@ -106,7 +106,7 @@ class SearchTest extends AppTestCase {
 
 	private function text(string $uid, int $fileId): \OCP\AppFramework\Http\JSONResponse {
 		Server::get(SetupManager::class)->tearDown();
-		return (new TextController('ocr_search', $this->createMock(IRequest::class), $this->store, $this->rootFolder, $uid))
+		return (new TextController('docindex', $this->createMock(IRequest::class), $this->store, $this->rootFolder, $uid))
 			->show($fileId);
 	}
 }

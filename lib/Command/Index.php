@@ -24,8 +24,8 @@ class Index extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('ocr_search:index')
-			->setDescription('Queue existing images for recognition (run ocr_search:process afterwards)')
+		$this->setName('docindex:index')
+			->setDescription('Queue existing images for recognition (run docindex:process afterwards)')
 			->addOption('user', 'u', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the files of this user (repeatable); all users when omitted')
 			->addOption('path', 'p', InputOption::VALUE_REQUIRED, 'Only this folder inside the user files, e.g. /Photos')
 			->addOption('force', null, InputOption::VALUE_NONE, 'Queue images again even when they are indexed and unchanged');

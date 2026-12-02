@@ -14,11 +14,11 @@ class Version000100Date20261007000000 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
-		if ($schema->hasTable('ocr_search_index')) {
+		if ($schema->hasTable('docindex_index')) {
 			return null;
 		}
 		// One row per image: the queue entry and, once recognised, the text.
-		$table = $schema->createTable('ocr_search_index');
+		$table = $schema->createTable('docindex_index');
 		$table->addColumn('file_id', Types::BIGINT, ['notnull' => true]);
 		$table->addColumn('status', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
 		$table->addColumn('priority', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
@@ -33,7 +33,7 @@ class Version000100Date20261007000000 extends SimpleMigrationStep {
 		$table->addColumn('height', Types::INTEGER, ['notnull' => false]);
 		$table->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'default' => 0]);
 		$table->setPrimaryKey(['file_id']);
-		$table->addIndex(['status', 'priority', 'next_attempt'], 'ocr_search_queue');
+		$table->addIndex(['status', 'priority', 'next_attempt'], 'docindex_queue');
 		return $schema;
 	}
 }

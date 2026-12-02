@@ -9,7 +9,7 @@ use OCP\IDBConnection;
 
 /** The queue and the text index; one row per image, keyed by file id. */
 class IndexStore {
-	public const TABLE = 'ocr_search_index';
+	public const TABLE = 'docindex_index';
 
 	public const PENDING = 0;
 	public const DONE = 1;
@@ -18,7 +18,7 @@ class IndexStore {
 
 	/** Uploads and edits: handled by the background job. */
 	public const LIVE = 1;
-	/** Bulk indexing: handled only by `occ ocr_search:process`. */
+	/** Bulk indexing: handled only by `occ docindex:process`. */
 	public const BACKLOG = 0;
 
 	public const STATUS_NAMES = [

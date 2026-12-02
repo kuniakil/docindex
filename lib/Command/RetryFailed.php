@@ -17,7 +17,7 @@ class RetryFailed extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('ocr_search:retry-failed')
+		$this->setName('docindex:retry-failed')
 			->setDescription('Put the images that failed back into the queue');
 	}
 

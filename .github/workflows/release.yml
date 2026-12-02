@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 env:
-  APP_ID: ocr_search
+  APP_ID: docindex
 
 jobs:
   package:
@@ -83,16 +83,16 @@ jobs:
         if: github.event_name == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
-          file: build/artifacts/ocr_search.tar.gz
-          asset_name: ocr_search.tar.gz
+          file: build/artifacts/docindex.tar.gz
+          asset_name: docindex.tar.gz
           tag: ${{ github.ref }}
           overwrite: true
 
       - name: Keep the archive as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ocr_search.tar.gz
-          path: build/artifacts/ocr_search.tar.gz
+          name: docindex.tar.gz
+          path: build/artifacts/docindex.tar.gz
 
   publish:
     needs: package
@@ -105,7 +105,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ocr_search.tar.gz
+          name: docindex.tar.gz
           path: build/artifacts
 
       # The store API is called directly: krankerl 0.14's HTTP client fails

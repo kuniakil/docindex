@@ -76,6 +76,17 @@ jobs:
             ${{ env.REGISTRY }}/${{ github.repository }}-sidecar:${{ steps.version.outputs.tag }}
             ${{ env.REGISTRY }}/${{ github.repository }}-sidecar:latest
 
+  lint:
+    name: PHP lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every PHP file parses
+        run: |
+          docker run --rm -v "$PWD":/app -w /app php:8.3-cli \
+            sh -c "find lib appinfo templates tests -name '*.php' -print0 | xargs -0 -n1 php -l"
+
   smoke:
     name: Smoke test the pushed images
     needs: build
@@ -95,6 +106,12 @@ jobs:
           docker run --rm --entrypoint ls \
             "${{ env.REGISTRY }}/${{ github.repository }}-app:${{ env.TAG }}" \
             -l "/out/${{ env.APP_ID }}/appinfo/info.xml"
+
+      - name: The app id in the image is the app id
+        run: |
+          docker run --rm --entrypoint grep \
+            "${{ env.REGISTRY }}/${{ github.repository }}-app:${{ env.TAG }}" \
+            "<id>${{ env.APP_ID }}</id>" "/out/${{ env.APP_ID }}/appinfo/info.xml"
 
       - name: The sidecar answers and extracts text
         run: |

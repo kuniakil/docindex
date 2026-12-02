@@ -13,8 +13,8 @@ use OCP\BackgroundJob\TimedJob;
 /**
  * Recognises newly uploaded and changed images.
  *
- * The backlog queued by `occ ocr_search:index` is left to
- * `occ ocr_search:process`, so that the administrator decides when the bulk
+ * The backlog queued by `occ docindex:index` is left to
+ * `occ docindex:process`, so that the administrator decides when the bulk
  * load runs.
  */
 class ProcessQueue extends TimedJob {

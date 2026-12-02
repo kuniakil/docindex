@@ -1,5 +1,5 @@
 OC.L10N.register(
-	"ocr_search",
+	"docindex",
 	{
 		"OCR Search": "OCR検索",
 		"Text in images": "画像内の文字",

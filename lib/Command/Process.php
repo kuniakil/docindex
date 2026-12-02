@@ -21,8 +21,8 @@ class Process extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('ocr_search:process')
-			->setDescription('Recognise queued images, including the backlog from ocr_search:index')
+		$this->setName('docindex:process')
+			->setDescription('Recognise queued images, including the backlog from docindex:index')
 			->addOption('max-runtime', 't', InputOption::VALUE_REQUIRED, 'Stop after this many seconds (0 = until the queue is empty)', '0')
 			->addOption('limit', 'l', InputOption::VALUE_REQUIRED, 'Stop after this many files (0 = no limit)', '0');
 	}

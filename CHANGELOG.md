@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- The app id was renamed from `ocr_search` to `docindex`. The PHP namespace
+  stays `OCA\OcrSearch`, so the classes did not change.
+- The commands are now `occ docindex:index`, `docindex:process`,
+  `docindex:status`, `docindex:retry-failed` and `docindex:clear`.
+- The index table is now `docindex_index`.
+- The settings section, the sidebar tab and the built bundle are named
+  `docindex` (`js/docindex.js`).
+- The entries below describe the upstream releases of `ocr_search` and keep
+  their original command names.
+
 ## 1.0.1
 
 - OCR service: memory no longer grows over a long indexing run; the model is

@@ -115,7 +115,7 @@ occ list --raw 2>&1 | grep -i "external" | tee "${RUNNER_TEMP}/external-commands
 # 指令命名空間：files_external:* 或 files:external:*（依版本而異）
 EXT_NS=""
 for ns in files_external files:external; do
-  if occ list --raw 2>&1 | grep -q "^${ns}:create"; then EXT_NS="$ns"; break; fi
+  if occ list --raw 2>&1 | grep -qE "^[[:space:]]*${ns}:create"; then EXT_NS="$ns"; break; fi
 done
 log "external storage command namespace = '$EXT_NS'"
 

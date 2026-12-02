@@ -60,15 +60,15 @@ docker exec "$DB" mariadb-admin ping -uroot -p"$DB_ROOT" || { log "DB not ready"
 
 log "starting nextcloud ($NC_TAG)"
 docker run -d --name "$NC" --network pocnet \
-  -e NEXTCLOUD_DB_HOST=nc-db -e NEXTCLOUD_DB_NAME="$DB_NAME" \
-  -e NEXTCLOUD_DB_USER="$DB_USER" -e NEXTCLOUD_DB_PASSWORD="$DB_PASS" \
+  -e MYSQL_HOST=nc-db -e MYSQL_DATABASE="$DB_NAME" \
+  -e MYSQL_USER="$DB_USER" -e MYSQL_PASSWORD="$DB_PASS" \
   -e NEXTCLOUD_ADMIN_USER="$NC_ADMIN_USER" -e NEXTCLOUD_ADMIN_PASSWORD="$NC_ADMIN_PASS" \
   -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
   -v "$HOST_EXT":"$EXT_DIR" \
   "$NC_TAG" >/dev/null
 
 log "waiting for nextcloud install"
-for i in $(seq 1 180); do
+for i in $(seq 1 120); do
   if docker exec -u root "$NC" grep -q "installed" /var/www/html/config/config.php 2>/dev/null; then break; fi
   sleep 5
 done

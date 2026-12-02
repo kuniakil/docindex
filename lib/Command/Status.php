@@ -22,7 +22,7 @@ class Status extends Command {
 	}
 
 	protected function configure(): void {
-		$this->setName('ocr_search:status')
+		$this->setName('docindex:status')
 			->setDescription('Show the state of the index and of the OCR service')
 			->addOption('output', null, InputOption::VALUE_REQUIRED, 'plain or json', 'plain');
 	}

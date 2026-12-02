@@ -10,9 +10,9 @@ set -eu
 NC=/usr/src/nextcloud
 PHPUNIT_VERSION="${PHPUNIT_VERSION:-11.5.46}"
 
-mkdir -p "$NC/apps/ocr_search" "$NC/data"
+mkdir -p "$NC/apps/docindex" "$NC/data"
 cd /app
-tar -cf - --exclude=./node_modules --exclude=./.git --exclude=./server --exclude=./build . | tar -xf - -C "$NC/apps/ocr_search"
+tar -cf - --exclude=./node_modules --exclude=./.git --exclude=./server --exclude=./build . | tar -xf - -C "$NC/apps/docindex"
 chown -R www-data:www-data "$NC/config" "$NC/data" "$NC/apps"
 curl -fsSL -o /usr/local/bin/phpunit "https://phar.phpunit.de/phpunit-${PHPUNIT_VERSION}.phar"
 chmod +x /usr/local/bin/phpunit
@@ -24,7 +24,7 @@ if [ "$DB" != sqlite ]; then
 	database="$database --database-host ${DB_HOST:-db} --database-name nextcloud --database-user nextcloud --database-pass nextcloud"
 fi
 run "php occ maintenance:install $database --admin-user admin --admin-pass 'Test-admin-9351' --data-dir $NC/data" >/dev/null
-run "php occ app:enable ocr_search"
-run "php occ ocr_search:status"
-run "find apps/ocr_search/appinfo apps/ocr_search/lib apps/ocr_search/templates apps/ocr_search/tests -name '*.php' -print0 | xargs -0 -n1 php -l" | grep -v '^No syntax errors' || true
-run "php /usr/local/bin/phpunit -c apps/ocr_search/phpunit.xml $*"
+run "php occ app:enable docindex"
+run "php occ docindex:status"
+run "find apps/docindex/appinfo apps/docindex/lib apps/docindex/templates apps/docindex/tests -name '*.php' -print0 | xargs -0 -n1 php -l" | grep -v '^No syntax errors' || true
+run "php /usr/local/bin/phpunit -c apps/docindex/phpunit.xml $*"

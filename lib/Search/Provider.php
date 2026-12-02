@@ -33,7 +33,7 @@ class Provider implements IProvider {
 	}
 
 	public function getId(): string {
-		return 'ocr_search';
+		return 'docindex';
 	}
 
 	public function getName(): string {

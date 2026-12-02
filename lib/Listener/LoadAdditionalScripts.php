@@ -15,6 +15,6 @@ class LoadAdditionalScripts implements IEventListener {
 		if (!($event instanceof LoadAdditionalScriptsEvent)) {
 			return;
 		}
-		Util::addInitScript('ocr_search', 'ocr_search');
+		Util::addInitScript('docindex', 'docindex');
 	}
 }

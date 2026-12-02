@@ -138,19 +138,19 @@ class IndexerTest extends AppTestCase {
 		$settings = Server::get(\OCA\OcrSearch\Service\Settings::class);
 		try {
 			// As `occ config:app:set` without --sensitive leaves it.
-			$config->deleteKey('ocr_search', 'ocr_token');
-			$config->setValueString('ocr_search', 'ocr_token', 'plain-token');
-			$this->assertFalse($config->isSensitive('ocr_search', 'ocr_token'));
+			$config->deleteKey('docindex', 'ocr_token');
+			$config->setValueString('docindex', 'ocr_token', 'plain-token');
+			$this->assertFalse($config->isSensitive('docindex', 'ocr_token'));
 			Server::get(\OCA\OcrSearch\Migration\ProtectToken::class)->run($this->createMock(\OCP\Migration\IOutput::class));
-			$this->assertTrue($config->isSensitive('ocr_search', 'ocr_token'));
+			$this->assertTrue($config->isSensitive('docindex', 'ocr_token'));
 			$this->assertSame('plain-token', $settings->token());
 
-			$config->deleteKey('ocr_search', 'ocr_token');
+			$config->deleteKey('docindex', 'ocr_token');
 			$settings->set('ocr_token', 'from-the-settings-page');
-			$this->assertTrue($config->isSensitive('ocr_search', 'ocr_token'));
+			$this->assertTrue($config->isSensitive('docindex', 'ocr_token'));
 			$this->assertSame('from-the-settings-page', $settings->token());
 		} finally {
-			$config->deleteKey('ocr_search', 'ocr_token');
+			$config->deleteKey('docindex', 'ocr_token');
 		}
 	}
 

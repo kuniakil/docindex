@@ -57,8 +57,8 @@ class SettingsController extends Controller {
 		}
 		$status = !$this->settings->configured() ? 'incomplete' : ($this->client->healthy() ? 'ok' : 'unreachable');
 		return new RedirectResponse(
-			$this->url->linkToRoute('settings.AdminSettings.index', ['section' => 'ocr_search'])
-			. '?ocr_search=' . $status
+			$this->url->linkToRoute('settings.AdminSettings.index', ['section' => 'docindex'])
+			. '?docindex=' . $status
 		);
 	}
 }

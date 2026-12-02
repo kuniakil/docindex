@@ -3,16 +3,16 @@ import { translate as t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import axios from '@nextcloud/axios'
 
-const TAG = 'ocr_search-files-sidebar-tab'
+const TAG = 'docindex-files-sidebar-tab'
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 3h5v2H5v3H3V3zm13 0h5v5h-2V5h-3V3zM3 16h2v3h3v2H3v-5zm16 0h2v5h-5v-2h3v-3zM7 8h10v2H7V8zm0 3h10v2H7v-2zm0 3h6v2H7v-2z"/></svg>'
 
 const STATUS = {
-	pending: () => t('ocr_search', 'Waiting for recognition'),
-	failed: () => t('ocr_search', 'Recognition failed'),
-	skipped: () => t('ocr_search', 'Not indexed'),
-	none: () => t('ocr_search', 'Not indexed'),
-	empty: () => t('ocr_search', 'No text found'),
-	error: () => t('ocr_search', 'Could not load the text'),
+	pending: () => t('docindex', 'Waiting for recognition'),
+	failed: () => t('docindex', 'Recognition failed'),
+	skipped: () => t('docindex', 'Not indexed'),
+	none: () => t('docindex', 'Not indexed'),
+	empty: () => t('docindex', 'No text found'),
+	error: () => t('docindex', 'Could not load the text'),
 }
 
 async function copy(text) {
@@ -28,7 +28,7 @@ async function copy(text) {
 		document.execCommand('copy')
 		area.remove()
 	}
-	window.OCP?.Toast?.success?.(t('ocr_search', 'Copied'))
+	window.OCP?.Toast?.success?.(t('docindex', 'Copied'))
 }
 
 // The Files app sets `node` and `active` as properties on the element.
@@ -69,7 +69,7 @@ class OcrSearchTab extends HTMLElement {
 		this.replaceChildren()
 		let data
 		try {
-			data = (await axios.get(generateUrl('/apps/ocr_search/api/v1/text/{fileId}', { fileId }))).data
+			data = (await axios.get(generateUrl('/apps/docindex/api/v1/text/{fileId}', { fileId }))).data
 		} catch (error) {
 			data = { status: 'error', text: '' }
 		}
@@ -86,7 +86,7 @@ class OcrSearchTab extends HTMLElement {
 		const button = document.createElement('button')
 		button.type = 'button'
 		button.className = 'button'
-		button.textContent = t('ocr_search', 'Copy text')
+		button.textContent = t('docindex', 'Copy text')
 		button.addEventListener('click', () => copy(data.text))
 		const text = document.createElement('pre')
 		text.textContent = data.text
@@ -97,8 +97,8 @@ class OcrSearchTab extends HTMLElement {
 }
 
 registerSidebarTab({
-	id: 'ocr_search',
-	displayName: t('ocr_search', 'Text'),
+	id: 'docindex',
+	displayName: t('docindex', 'Text'),
 	iconSvgInline: ICON,
 	order: 60,
 	tagName: TAG,

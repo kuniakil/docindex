@@ -41,7 +41,7 @@ class NodeListener implements IEventListener {
 			}
 		} catch (\Throwable $e) {
 			// Indexing must never break an upload.
-			$this->logger->warning('Could not queue a file for OCR: ' . $e->getMessage(), ['app' => 'ocr_search', 'exception' => $e]);
+			$this->logger->warning('Could not queue a file for OCR: ' . $e->getMessage(), ['app' => 'docindex', 'exception' => $e]);
 		}
 	}
 }

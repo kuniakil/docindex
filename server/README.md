@@ -1,6 +1,6 @@
 # ocr-search OCR service
 
-Stateless HTTP OCR service for the `ocr_search` Nextcloud app. One image per
+Stateless HTTP OCR service for the `docindex` Nextcloud app. One image per
 request in, recognised text lines with boxes out. It never touches files or a
 database. Engine: PP-OCRv5 mobile (Chinese/Japanese/English model) through
 RapidOCR and ONNX Runtime, CPU only. Python standard library HTTP server.

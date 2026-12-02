@@ -40,18 +40,18 @@ jobs:
             -v "$PWD":/app:ro -v "$PWD/samples":/samples:ro nextcloud:33-apache
           occ() { docker exec --user 33:33 nc php occ "$@"; }
           for _ in $(seq 60); do occ status 2>/dev/null | grep -q 'installed: true' && break; sleep 5; done
-          docker exec nc sh -c 'mkdir -p custom_apps/ocr_search && cd /app \
-            && tar -cf - appinfo img js l10n lib templates | tar -xf - -C /var/www/html/custom_apps/ocr_search \
+          docker exec nc sh -c 'mkdir -p custom_apps/docindex && cd /app \
+            && tar -cf - appinfo img js l10n lib templates | tar -xf - -C /var/www/html/custom_apps/docindex \
             && rm -rf /var/www/html/data/demo/files/* && mkdir -p /var/www/html/data/demo/files/Screenshots \
             && cp /samples/* /var/www/html/data/demo/files/Screenshots/ \
-            && chown -R www-data:www-data /var/www/html/custom_apps/ocr_search /var/www/html/data/demo'
-          occ app:enable ocr_search
+            && chown -R www-data:www-data /var/www/html/custom_apps/docindex /var/www/html/data/demo'
+          occ app:enable docindex
           occ app:disable firstrunwizard || true
-          occ config:app:set ocr_search ocr_url --value=http://ocr:8080
-          occ config:app:set ocr_search ocr_token --value="$token" --sensitive >/dev/null
+          occ config:app:set docindex ocr_url --value=http://ocr:8080
+          occ config:app:set docindex ocr_token --value="$token" --sensitive >/dev/null
           occ files:scan demo
-          occ ocr_search:index
-          occ ocr_search:process -v
+          occ docindex:index
+          occ docindex:process -v
       - name: Take the screenshots
         run: python tools/screenshots/shoot.py out
       - uses: actions/upload-artifact@v4

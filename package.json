@@ -1,11 +1,11 @@
 {
-	"name": "ocr_search",
+	"name": "docindex",
 	"version": "1.0.1",
 	"private": true,
 	"description": "Nextcloud app that makes the text inside images searchable",
 	"license": "AGPL-3.0-or-later",
 	"scripts": {
-		"build": "node tools/l10n.mjs && esbuild src/sidebar.js --bundle --format=iife --target=es2020 --alias:path=./src/shims/path.js --alias:string_decoder=./src/shims/string_decoder.js --outfile=js/ocr_search.js"
+		"build": "node tools/l10n.mjs && esbuild src/sidebar.js --bundle --format=iife --target=es2020 --alias:path=./src/shims/path.js --alias:string_decoder=./src/shims/string_decoder.js --outfile=js/docindex.js"
 	},
 	"dependencies": {
 		"@nextcloud/axios": "^2.5.2",

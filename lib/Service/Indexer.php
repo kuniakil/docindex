@@ -109,7 +109,7 @@ class Indexer {
 				// stopped service costs nothing and no attempt is used up.
 				$this->store->finish($item['file_id'], $item['claim'], ['next_attempt' => 0]);
 				$stats['unavailable'] = $e->getMessage();
-				$this->logger->warning('OCR service unavailable: ' . $e->getMessage(), ['app' => 'ocr_search']);
+				$this->logger->warning('OCR service unavailable: ' . $e->getMessage(), ['app' => 'docindex']);
 				break;
 			}
 			$stats[$outcome]++;

@@ -16,7 +16,7 @@ class AdminSection implements IIconSection {
 	}
 
 	public function getID(): string {
-		return 'ocr_search';
+		return 'docindex';
 	}
 
 	public function getName(): string {
@@ -28,6 +28,6 @@ class AdminSection implements IIconSection {
 	}
 
 	public function getIcon(): string {
-		return $this->url->imagePath('ocr_search', 'app.svg');
+		return $this->url->imagePath('docindex', 'app.svg');
 	}
 }

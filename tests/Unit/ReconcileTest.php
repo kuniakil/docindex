@@ -50,7 +50,7 @@ class ReconcileTest extends TestCase {
 	}
 
 	/** The job is protected, so it is called the way the cron calls it. */
-	private function run(Reconcile $job): void {
+	private function runJob(Reconcile $job): void {
 		$method = new \ReflectionMethod(Reconcile::class, 'run');
 		$method->setAccessible(true);
 		$method->invoke($job, null);
@@ -132,13 +132,13 @@ class ReconcileTest extends TestCase {
 	public function testNothingHappensWithoutAnOcrService(): void {
 		$this->settings->method('configured')->willReturn(false);
 		$this->userManager->expects($this->never())->method('callForSeenUsers');
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testNothingHappensWithoutAWhitelist(): void {
 		$this->configured([]);
 		$this->userManager->expects($this->never())->method('callForSeenUsers');
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testTheMountIsScannedAndQueued(): void {
@@ -156,7 +156,7 @@ class ReconcileTest extends TestCase {
 			->willReturn($folder);
 		$this->indexer->expects($this->once())->method('enqueueFolder')->with($folder, false);
 
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testAStorageOutsideTheWhitelistIsLeftAlone(): void {
@@ -169,7 +169,7 @@ class ReconcileTest extends TestCase {
 		$this->homes['admin']->expects($this->never())->method('get');
 		$this->indexer->expects($this->never())->method('enqueueFolder');
 
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testTheSameStorageIsScannedOnlyOnce(): void {
@@ -186,7 +186,7 @@ class ReconcileTest extends TestCase {
 		$this->homes['bob']->expects($this->never())->method('get');
 		$this->indexer->expects($this->once())->method('enqueueFolder');
 
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testAMountOutsideTheHomeIsSkipped(): void {
@@ -200,7 +200,7 @@ class ReconcileTest extends TestCase {
 		$this->homes['admin']->expects($this->never())->method('get');
 		$this->indexer->expects($this->never())->method('enqueueFolder');
 
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 
 	public function testAnUnreadableMountIsSkipped(): void {
@@ -214,6 +214,6 @@ class ReconcileTest extends TestCase {
 			->willThrowException(new \OCP\Files\NotFoundException('gone'));
 		$this->indexer->expects($this->never())->method('enqueueFolder');
 
-		$this->run($this->job());
+		$this->runJob($this->job());
 	}
 }

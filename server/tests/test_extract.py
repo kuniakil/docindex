@@ -1,6 +1,7 @@
 import io
 import unittest
 
+import _paths  # noqa: F401  (puts server/ on the import path)
 from extract import (
     ExtractError,
     decode_text,

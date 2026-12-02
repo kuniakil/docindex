@@ -13,6 +13,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
+import _paths  # noqa: F401  (puts server/ on the import path)
 from fixtures import BLANK_PDF, TEXT_PDF
 from PIL import Image
 

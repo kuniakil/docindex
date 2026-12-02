@@ -6,8 +6,8 @@
 #   P1 外部儲存（Local backend）在「主機端」新增檔案後，
 #      Nextcloud 的背景掃描（ScanFiles / cron）會不會發現？會不會發出
 #      OCP\Files\Events\FileScannedEvent？
-#   P2 主動掃描（occ files:scan / occ files:external:scan）對照組
-#   P3（選測）sidecar PP-OCRv5 繁中辨識
+#   P2 主動掃描（occ files:scan / occ files_external:scan）對照組
+#   P3（選測）sidecar PP-OCRv5 繁中辨識（由 workflow 另一步執行）
 #
 # 全部在 GitHub Actions 雲端 runner 執行；不碰本機 OrbStack、不碰 N100。
 # ---------------------------------------------------------------------------
@@ -30,18 +30,40 @@ db()  { docker exec "$DB" mariadb -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -B -e 
 events() { docker exec "$NC" sh -c "cat $EVENTS 2>/dev/null || true"; }
 evcount() { events | grep -c "$1" || true; }
 
+# 執行一個 occ 命令，完整輸出存檔；失敗時把頭尾都印出來
+run_occ() {
+  local label="$1"; shift
+  local out="${RUNNER_TEMP}/occ-${label}.log"
+  occ "$@" > "$out" 2>&1
+  local rc=$?
+  echo "$rc" > "${out}.rc"
+  if [ $rc -ne 0 ]; then
+    log "occ $label FAILED (rc=$rc) — head:"
+    head -20 "$out"
+    log "occ $label — tail:"
+    tail -20 "$out"
+  else
+    tail -5 "$out"
+  fi
+  return $rc
+}
+
 check() {
   local label="$1"
-  local cached ev
+  local cached ev evseed
   cached=$(db "select count(*) from oc_filecache where name='$TEST_NAME'")
   ev=$(evcount "$TEST_NAME")
-  local evseed
   evseed=$(evcount "$SEED_NAME")
   echo "RESULT|$label|in_filecache=$cached|events_for_test_file=$ev|events_for_seed=$evseed" | tee -a "$RESULTS"
   echo "--- event log after $label ---" >> "$RESULTS"
   events >> "$RESULTS"
   echo "" >> "$RESULTS"
 }
+
+# ------------------------------------------------------- host 端目錄準備
+mkdir -p "$HOST_EXT"
+chmod 777 "$HOST_EXT" || true
+ls -ld "$HOST_EXT"
 
 # ---------------------------------------------------------------- containers
 log "starting mariadb"
@@ -87,16 +109,19 @@ occ app:enable poclistener || { log "app:enable failed"; docker exec "$NC" sh -c
 
 # --------------------------------------------------------- external storage
 log "enabling files_external app"
-occ app:enable files_external 2>&1 | tail -5 || true
-occ app:list 2>&1 | head -60
+occ app:enable files_external 2>&1 | tail -3 || true
+occ list --raw 2>&1 | grep -i "external" | tee "${RUNNER_TEMP}/external-commands.txt" || true
+
+# 指令命名空間：files_external:* 或 files:external:*（依版本而異）
+EXT_NS=""
+for ns in files_external files:external; do
+  if occ list --raw 2>&1 | grep -q "^${ns}:create"; then EXT_NS="$ns"; break; fi
+done
+log "external storage command namespace = '$EXT_NS'"
+
 log "creating external storage (local backend)"
-occ files_external:backends 2>&1 | tee "${RUNNER_TEMP}/backends.txt" || true
-CREATE_OUT=$(occ files:external:create /external local null -c datadir="$EXT_DIR" \
-  --applicable-user="$NC_ADMIN_USER" 2>&1)
-echo "$CREATE_OUT" | tail -20
-if echo "$CREATE_OUT" | grep -qiE "error|exception|not found|invalid"; then
-  log "external storage create failed"; exit 1
-fi
+run_occ create-external "$EXT_NS:create" /external local null -c datadir="$EXT_DIR" \
+  --applicable-user="$NC_ADMIN_USER" || { log "external storage create failed"; exit 1; }
 db "select id, mount_point from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
 MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
 echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"
@@ -104,9 +129,10 @@ log "mount id = $MOUNT_ID"
 
 # ----------------------------------------------------------- initial state
 # seed 檔案：模擬「已存在的外部儲存內容」，且讓 listener 有東西可驗證
-printf '繁體中文測試：種子檔案\n' > "$HOST_EXT/$SEED_NAME"
+printf '繁體中文測試：種子檔案\n' > "$HOST_EXT/$SEED_NAME" || { log "cannot write seed file"; exit 1; }
 log "initial scan (files:scan --all) to reach the 'already scanned' state"
-occ files:scan --all 2>&1 | tail -20 || true
+run_occ initial-scan files:scan --all || true
+head -30 "${RUNNER_TEMP}/occ-initial-scan.log"
 
 MP=$(db "select mount_point from oc_mounts where user_id='$NC_ADMIN_USER' and mount_point like '%external%' limit 1")
 [ -z "$MP" ] && MP="/$NC_ADMIN_USER/files/external"
@@ -120,6 +146,7 @@ SEED_EVENTS=$(evcount "$SEED_NAME")
 echo "SANITY|listener_events_for_seed_after_initial_scan=$SEED_EVENTS" | tee -a "$RESULTS"
 if [ "${SEED_EVENTS:-0}" -eq 0 ]; then
   log "WARNING: listener saw no FileScannedEvent during initial scan - listener may be broken"
+  events | head -20
 fi
 
 # 清空事件記錄，只觀察「主機端新增檔案」之後的事件
@@ -140,34 +167,40 @@ check "T0-before-any-trigger"
 # ------------------------------------------------------------ trigger matrix
 log "T1: cron.php (background jobs, ScanFiles forced due)"
 db "update oc_jobs set last_run=0 where class like '%ScanFiles'"
-timeout 900 docker exec -u www-data -w /var/www/html "$NC" php occ cron.php 2>&1 | tail -30 || true
+timeout 900 occ cron.php > "${RUNNER_TEMP}/occ-cron.log" 2>&1 || true
+tail -20 "${RUNNER_TEMP}/occ-cron.log"
 sleep 5
 check "T1-cron"
 
 log "T2: background-job:execute ScanFiles"
-timeout 600 occ background-job:execute --class='OCA\Files\BackgroundJob\ScanFiles' 2>&1 | tail -20 || true
+timeout 600 occ background-job:execute --class='OCA\Files\BackgroundJob\ScanFiles' \
+  > "${RUNNER_TEMP}/occ-scanfiles.log" 2>&1 || true
+tail -20 "${RUNNER_TEMP}/occ-scanfiles.log"
 sleep 5
 check "T2-scanfiles-background-job"
 
-log "T3: files:external:scan (files_external 專用掃描)"
-timeout 600 occ files:external:scan "$MOUNT_ID" 2>&1 | tail -20 || true
+log "T3: $EXT_NS:scan (files_external 專用掃描)"
+timeout 600 occ "$EXT_NS:scan" "$MOUNT_ID" > "${RUNNER_TEMP}/occ-extscan.log" 2>&1 || true
+tail -20 "${RUNNER_TEMP}/occ-extscan.log"
 sleep 5
 check "T3-files-external-scan"
 
 log "T4: files:scan --path (Utils\\Scanner 主動掃描)"
-timeout 600 occ files:scan --path="$MP" 2>&1 | tail -20 || true
+timeout 600 occ files:scan --path="$MP" > "${RUNNER_TEMP}/occ-filescan.log" 2>&1 || true
+tail -20 "${RUNNER_TEMP}/occ-filescan.log"
 sleep 5
 check "T4-files-scan-path"
 
 log "T5: files:scan --all (全域主動掃描)"
-timeout 900 occ files:scan --all 2>&1 | tail -20 || true
+timeout 900 occ files:scan --all > "${RUNNER_TEMP}/occ-filescanall.log" 2>&1 || true
+tail -20 "${RUNNER_TEMP}/occ-filescanall.log"
 sleep 5
 check "T5-files-scan-all"
 
 # --------------------------------------------------------------- conclusion
 log "final filecache row"
 db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.id where fc.name='$TEST_NAME'" | tee -a "$RESULTS"
-log "external storage ids"
+log "storages"
 db "select id, numeric_id from oc_storages" | tee -a "$RESULTS"
 
 echo "" | tee -a "$RESULTS"

@@ -59,7 +59,10 @@ def pdf_pages_text(data):
         for page in document:
             text_page = page.get_textpage()
             try:
-                pages.append(text_page.get_text_range())
+                # get_text_bounded() is the whole page; get_text_range() is the
+                # old name for it and warns about the redirect in 4.30.
+                read = getattr(text_page, 'get_text_bounded', None)
+                pages.append(read() if read else text_page.get_text_range())
             finally:
                 text_page.close()
             page.close()

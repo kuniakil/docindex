@@ -15,12 +15,20 @@ from types import SimpleNamespace
 
 from PIL import Image
 
+from fixtures import BLANK_PDF, TEXT_PDF
+
 SOURCE = Path(__file__).resolve().parents[1] / 'ocr_service.py'
 spec = importlib.util.spec_from_file_location('ocr_service', SOURCE)
 svc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(svc)
 
 TOKEN = 's3cret'
+
+try:
+    import pypdfium2  # noqa: F401
+    HAVE_PDFIUM = True
+except ImportError:
+    HAVE_PDFIUM = False
 
 
 def png(width, height, exif_orientation=None):
@@ -89,9 +97,10 @@ class ServiceCase(unittest.TestCase):
         self.server.service.close()
         self.server.server_close()
 
-    def post(self, body, query='', token=TOKEN, headers=None):
+    def post(self, body, query='', token=TOKEN, headers=None,
+             path='/v1/ocr'):
         request = urllib.request.Request(
-            f'{self.base}/v1/ocr{query}', data=body, method='POST')
+            f'{self.base}{path}{query}', data=body, method='POST')
         if token is not None:
             request.add_header('Authorization', 'Bearer ' + token)
         for key, value in (headers or {}).items():
@@ -255,6 +264,56 @@ class IdleTests(ServiceCase):
             time.sleep(0.05)
         self.assertEqual(self.post(png(20, 20))[0], 200)
         self.assertEqual(self.tracker['built'], 2)
+
+
+class ExtractHttpTests(ServiceCase):
+    """POST /v1/extract answers with the text of a document."""
+    def post_extract(self, body, content_type, **kwargs):
+        return self.post(body, headers={'Content-Type': content_type},
+                         path='/v1/extract', **kwargs)
+
+    def test_extract_text_plain(self):
+        status, body, _ = self.post_extract('Hello 世界'.encode('utf-8'),
+                                            'text/plain')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['mode'], 'text')
+        self.assertEqual(body['text'], 'Hello 世界')
+
+    def test_extract_big5_text(self):
+        status, body, _ = self.post_extract('繁體中文'.encode('big5'),
+                                            'text/plain')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['text'], '繁體中文')
+
+    def test_extract_unknown_type_is_415(self):
+        status, body, _ = self.post_extract(b'x', 'application/x-weird')
+        self.assertEqual(status, 415)
+        self.assertIn('error', body)
+
+    def test_extract_broken_pdf_is_422(self):
+        status, body, _ = self.post_extract(b'not a pdf', 'application/pdf')
+        self.assertEqual(status, 422)
+        self.assertIn('error', body)
+
+    def test_extract_needs_auth(self):
+        status, _, _ = self.post_extract(b'x', 'text/plain', token=None)
+        self.assertEqual(status, 401)
+
+    @unittest.skipUnless(HAVE_PDFIUM, 'pypdfium2 is not installed')
+    def test_extract_pdf_with_text_layer_does_not_use_the_engine(self):
+        status, body, _ = self.post_extract(TEXT_PDF, 'application/pdf')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['mode'], 'text')
+        self.assertIn('Hello PDF text layer world', body['text'])
+        self.assertEqual(self.tracker['calls'], 0)
+
+    @unittest.skipUnless(HAVE_PDFIUM, 'pypdfium2 is not installed')
+    def test_extract_pdf_without_text_layer_goes_through_the_engine(self):
+        status, body, _ = self.post_extract(BLANK_PDF, 'application/pdf')
+        self.assertEqual(status, 200)
+        self.assertEqual(body['mode'], 'ocr')
+        self.assertEqual(self.tracker['calls'], 1)
+        self.assertIn('hello 日本語', body['text'])
 
 
 class ConfigTests(unittest.TestCase):

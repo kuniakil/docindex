@@ -2,7 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
 	PYTHONDONTWRITEBYTECODE=1 \
-	PIP_NO_CACHE_DIR=1
+	PIP_NO_CACHE_DIR=1 \
+	TZ=Asia/Taipei
 
 WORKDIR /app
 COPY requirements.txt /app/requirements.txt
@@ -15,6 +16,7 @@ RUN pip install -r requirements.txt \
 # Constructing the engine once downloads the models into the rapidocr package
 # directory, so the running container needs no network.
 COPY ocr_service.py /app/ocr_service.py
+COPY extract.py /app/extract.py
 RUN python -c "import ocr_service; ocr_service.create_engine(1)" \
 	&& chmod -R a+rX /usr/local/lib/python3.12/site-packages/rapidocr \
 	&& useradd --system --no-create-home --uid 10001 ocr

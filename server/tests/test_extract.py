@@ -1,6 +1,8 @@
 import io
 import unittest
 
+from fixtures import BLANK_PDF, TEXT_PDF
+
 from extract import (
     ExtractError,
     UnsupportedType,
@@ -58,6 +60,51 @@ class DocxTextTest(unittest.TestCase):
     def test_docx_text_of_empty_bytes_raises(self):
         with self.assertRaises(ExtractError):
             docx_text(b'not a docx')
+
+
+try:
+    import pypdfium2  # noqa: F401
+    HAVE_PDFIUM = True
+except ImportError:
+    HAVE_PDFIUM = False
+
+try:
+    import docx  # noqa: F401
+    HAVE_DOCX = True
+except ImportError:
+    HAVE_DOCX = False
+
+
+@unittest.skipUnless(HAVE_PDFIUM, 'pypdfium2 is not installed')
+class RealPdfTest(unittest.TestCase):
+    """A PDF that really carries a text layer."""
+
+    def test_text_layer_is_read(self):
+        pages = pdf_pages_text(TEXT_PDF)
+        self.assertEqual(len(pages), 1)
+        self.assertIn('Hello PDF text layer world', pages[0])
+
+    def test_text_layer_pdf_is_not_scanned(self):
+        self.assertFalse(pdf_is_scanned(pdf_pages_text(TEXT_PDF)))
+
+    def test_pdf_without_text_is_scanned(self):
+        pages = pdf_pages_text(BLANK_PDF)
+        self.assertEqual(len(pages), 1)
+        self.assertTrue(pdf_is_scanned(pages))
+
+
+@unittest.skipUnless(HAVE_DOCX, 'python-docx is not installed')
+class RealDocxTest(unittest.TestCase):
+    def test_paragraphs_are_read(self):
+        import docx
+        buffer = io.BytesIO()
+        document = docx.Document()
+        document.add_paragraph('Hello docx 世界')
+        document.add_paragraph('第二段')
+        document.save(buffer)
+        text = docx_text(buffer.getvalue())
+        self.assertIn('Hello docx 世界', text)
+        self.assertIn('第二段', text)
 
 
 if __name__ == '__main__':

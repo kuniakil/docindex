@@ -86,10 +86,17 @@ docker exec -u root "$NC" chown -R www-data:root /var/www/html/custom_apps/pocli
 occ app:enable poclistener || { log "app:enable failed"; docker exec "$NC" sh -c 'tail -30 /var/www/html/data/nextcloud.log'; exit 1; }
 
 # --------------------------------------------------------- external storage
+log "enabling files_external app"
+occ app:enable files_external 2>&1 | tail -5 || true
+occ app:list 2>&1 | head -60
 log "creating external storage (local backend)"
 occ files_external:backends 2>&1 | tee "${RUNNER_TEMP}/backends.txt" || true
-occ files:external:create /external local null -c datadir="$EXT_DIR" \
-  --applicable-user="$NC_ADMIN_USER" || { log "external storage create failed"; exit 1; }
+CREATE_OUT=$(occ files:external:create /external local null -c datadir="$EXT_DIR" \
+  --applicable-user="$NC_ADMIN_USER" 2>&1)
+echo "$CREATE_OUT" | tail -20
+if echo "$CREATE_OUT" | grep -qiE "error|exception|not found|invalid"; then
+  log "external storage create failed"; exit 1
+fi
 db "select id, mount_point from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
 MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
 echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"

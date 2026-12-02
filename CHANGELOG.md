@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- The time the app waits for the OCR service is configurable (`ocr_timeout`,
-  default 600 seconds). It was fixed at 180 seconds, which was too short for
-  a large PDF: the service finished the extraction, but the app had already
-  given up on it.
+This section lists the changes of this fork. The entries below it describe the
+upstream releases of `ocr_search` and keep their original command names.
+See [docs/FORK-NOTES.md](docs/FORK-NOTES.md) for the full comparison.
+
+### Renamed
+
 - The app id was renamed from `ocr_search` to `docindex`. The PHP namespace
   stays `OCA\OcrSearch`, so the classes did not change.
 - The commands are now `occ docindex:index`, `docindex:process`,
@@ -13,8 +15,44 @@
 - The index table is now `docindex_index`.
 - The settings section, the sidebar tab and the built bundle are named
   `docindex` (`js/docindex.js`).
-- The entries below describe the upstream releases of `ocr_search` and keep
-  their original command names.
+
+### Added
+
+- Documents are extracted, not only images. The OCR service gained
+  `POST /v1/extract`, which reads the text layer out of PDF, docx, xlsx, pptx,
+  odf, txt, md, csv and html files, and renders the pages of a PDF without a
+  usable text layer to images and recognises them one by one. The app decides
+  per mime type which path a file takes, so a PDF with a text layer costs no
+  recognition at all.
+- The index scope can be limited to certain storages. The new `mounts` setting
+  lists the host paths that may be indexed; a file outside the list is stored
+  as skipped with the reason instead of being indexed. An empty list keeps the
+  upstream behaviour and allows every storage the user can reach.
+- A background job reconciles the allowed storages every ten minutes and
+  queues what it finds. Files that arrive outside Nextcloud — copied onto the
+  host, written through NFS or SMB — produce no file event and were never
+  indexed before.
+- The time the app waits for the OCR service is configurable (`ocr_timeout`,
+  default 600 seconds, accepted range 30…3600). It was fixed at 180 seconds,
+  which was too short for a large PDF: the service finished the extraction,
+  but the app had already given up on it.
+- Two images are published for every change: `docindex-app`, which an init
+  container unpacks into the Nextcloud installation, and `docindex-sidecar`,
+  the OCR service.
+- Documentation for the fork: `docs/FORK-NOTES.md`,
+  `docs/DEPLOY-KUBERNETES.md` and `docs/部署與改動說明.md`.
+
+### Fixed
+
+- The queue lease is now longer than the OCR call. A claimed row used to be
+  hidden from other workers for a fixed 600 seconds while the timeout could
+  reach 3600 seconds; when the lease expired during the call, a second worker
+  picked up the same file and the result of the first one was discarded
+  without an error. The lease is now the timeout plus a minute.
+- The background job reconciles with the live priority. It queued the files it
+  found with the backlog priority, while the background job only ever picks up
+  live rows, so files added on the host were indexed by a manual
+  `occ docindex:index` and `occ docindex:process` only.
 
 ## 1.0.1
 

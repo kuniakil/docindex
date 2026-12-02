@@ -11,6 +11,7 @@ RapidOCR and ONNX Runtime, CPU only. Python standard library HTTP server.
 | --- | --- |
 | `GET /healthz` | 200 `{"status":"ok"}`. No auth, does not load the model. |
 | `POST /v1/ocr` | Body: raw image bytes (any Content-Type, HEIC supported). Header `Authorization: Bearer <token>`. Optional query `max_side=<int>`, clamped to 256-4096. |
+| `POST /v1/extract` | Body: the file bytes. Header `Authorization: Bearer <token>` and `Content-Type: <mime type>`. Returns the text of the document; a PDF without a usable text layer is rendered page by page and recognised. |
 | anything else | 404 |
 
 200 body:
@@ -34,6 +35,31 @@ without text gives `"lines": []`.
 | 503 | Engine failed to load or crashed (e.g. out of memory, model files missing); has `Retry-After` (service unavailable, not the file's fault) |
 
 Error bodies: `{"error": "<message>"}`.
+
+## Document extraction
+
+`POST /v1/extract` returns the text of a document instead of recognising an
+image. The mime type in the `Content-Type` header decides what happens:
+
+| Kind | Formats | How |
+| --- | --- | --- |
+| Text layer | PDF, docx, xlsx, pptx, odf, txt, md, csv, html | the text is read out of the file |
+| Scanned | PDF without a usable text layer | every page is rendered to an image (`scale=2`) and recognised page by page |
+| Image | JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF | sent to the recognition engine, like `POST /v1/ocr` |
+
+A PDF counts as a scan when its pages hold fewer than 20 characters in total.
+The response has the same shape as the OCR response:
+
+```json
+{"mode": "text", "text": "...", "lines": [...], "pages": 12, "seconds": 3.4}
+```
+
+`mode` is `text` when the text layer was used and `ocr` when the pages were
+recognised. In `ocr` mode the text of the pages is joined with newlines.
+
+The extraction is slower than a single image, because a scanned PDF is
+recognised page by page. The app waits `ocr_timeout` seconds for it by
+default.
 
 ## Configuration
 
@@ -64,6 +90,10 @@ docker compose up -d --build
 The compose file limits the container to 1 GiB and 2 CPUs and publishes the
 port on `127.0.0.1:8080` (override with `OCR_PUBLISH`). The models are
 downloaded during the image build; the container needs no network.
+
+The image published from this fork, which contains the document extractor, is
+`ghcr.io/kuniakil/docindex-sidecar`. The compose file points at the upstream
+image; use `--build` or change the tag.
 
 ## Memory
 

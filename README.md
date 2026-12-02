@@ -1,7 +1,10 @@
-# OCR Search for Nextcloud
+# docindex — OCR and full text search for Nextcloud
 
 Find images by the text inside them — screenshots first of all, and also
 photos of notes, signs and documents — from the Nextcloud unified search.
+This fork also indexes **documents**: PDFs, Word, Excel, PowerPoint, OpenDocument
+and plain text files, including scanned PDFs whose pages are recognised one by
+one.
 
 ![Search results](screenshots/search.png)
 
@@ -13,6 +16,30 @@ This repository contains two parts that belong together:
 | [`server/`](server/) | the **OCR service** (Python, PP-OCRv5 mobile on ONNX Runtime, Docker image) |
 
 A short Japanese summary is at the end of this file.
+
+## This fork
+
+This repository is a fork of [rurutheGeek/nextcloud-ocr-search](https://github.com/rurutheGeek/nextcloud-ocr-search),
+the upstream app *ocr_search*. The upstream README below describes the app as it
+was released; this section describes what the fork adds.
+
+| Change | Why |
+| --- | --- |
+| The app is called `docindex` (`occ docindex:*`, table `docindex_index`) | it indexes documents, not only images |
+| Documents are extracted, not only images: `POST /v1/extract` for PDF, docx, xlsx, pptx, odf, txt, md, csv, html; scanned PDFs are rendered page by page and recognised | the upstream service only understands images |
+| The index scope can be limited to certain storages (`mounts`) | a shared instance must not index everything it can see |
+| A background job reconciles the allowed storages every ten minutes | files that arrive outside Nextcloud — copied onto the host, written by NFS or SMB — produce no file event and would never be indexed |
+| The time the app waits for the OCR service is configurable (`ocr_timeout`, default 600 s) | the upstream app waited a fixed 180 s and gave up on large documents |
+| Two images are published for every change: `docindex-app` (unpacked by an init container) and `docindex-sidecar` | the Nextcloud image itself can stay the official one |
+| Three silent bugs are fixed (short timeout, queue lease, reconcile priority) | see [the fork notes](docs/FORK-NOTES.md) |
+
+**Documentation for this fork**
+
+| Document | Content |
+| --- | --- |
+| [docs/FORK-NOTES.md](docs/FORK-NOTES.md) | every change compared to upstream, and how to sync with upstream again |
+| [docs/DEPLOY-KUBERNETES.md](docs/DEPLOY-KUBERNETES.md) | deployment on Kubernetes: the service, the app inside Nextcloud, verification, releasing a new version, upgrading Nextcloud |
+| [docs/部署與改動說明.md](docs/部署與改動說明.md) | the same, in Chinese |
 
 ## How it works
 
@@ -55,18 +82,29 @@ docker compose up -d    # pulls ghcr.io/ruruthegeek/nextcloud-ocr-search-service
 curl http://127.0.0.1:8080/healthz
 ```
 
+The service image of this fork, which includes the document extractor, is
+published as `ghcr.io/kuniakil/docindex-sidecar`. The compose file still points
+at the upstream image; either build it locally with `--build` or point it at
+the fork's image.
+
 See [`server/README.md`](server/README.md) for the HTTP contract and all
 settings.
 
 ### 2. Install the app
 
-From the [Nextcloud App Store](https://apps.nextcloud.com/apps/docindex)
-(search for *OCR Search*), or from the [releases page](../../releases):
+From the [releases page](../../releases) of this repository:
 
 ```bash
 tar -xzf docindex.tar.gz -C /var/www/html/custom_apps/
 occ app:enable docindex
 ```
+
+On Kubernetes it is easier to let an init container unpack the app image into
+the persistent volume; see [docs/DEPLOY-KUBERNETES.md](docs/DEPLOY-KUBERNETES.md).
+
+The upstream app *ocr_search* is published in the
+[Nextcloud App Store](https://apps.nextcloud.com/apps/ocr_search); this fork is
+not, because it changed the app id and its database table.
 
 ### 3. Configure
 
@@ -87,7 +125,8 @@ occ config:app:set docindex ocr_token --value=<same as OCR_TOKEN>
 | `min_size` | `0` | smaller files are skipped |
 | `image_min_size` | `4096` | smaller images are skipped (icons) |
 | `max_size` | `31457280` | larger files are skipped |
-| `mounts` | – | comma separated list of the host paths that may be indexed; empty means every storage |
+| `mounts` | – | comma separated list of the host paths that may be indexed; empty means every storage. A file outside the list is stored as *skipped* with the reason |
+| `ocr_timeout` | `600` | seconds the app waits for the OCR service (30…3600) |
 
 ### 4. Index
 
@@ -113,6 +152,11 @@ untouched.
 
 A file is retried up to five times (after 5 min, 20 min, 80 min, 5 h 20 min)
 when the service rejects it, then marked as failed.
+
+Files that appear outside Nextcloud — copied onto the host, written through NFS
+or SMB — produce no file event. The `Reconcile` background job scans the
+storages allowed by the `mounts` setting every ten minutes and queues what it
+finds, so such files are indexed automatically as well.
 
 ### Searching
 

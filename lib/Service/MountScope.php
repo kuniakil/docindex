@@ -12,7 +12,7 @@ use OCP\IDBConnection;
  * Which storages may be indexed.
  *
  * The administrator lists the host paths that are allowed, for example
- * `/mnt/external,/mnt/kuniaki/文件`. A Nextcloud storage that serves such a
+ * `/mnt/external,/mnt/documents`. A Nextcloud storage that serves such a
  * path is listed in the `storages` table with an id like
  * `local::/mnt/external/`; the file cache refers to it by `numeric_id`.
  *

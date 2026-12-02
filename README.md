@@ -17,6 +17,15 @@ This repository contains two parts that belong together:
 
 A short Japanese summary is at the end of this file.
 
+## Documentation
+
+| Document | Content |
+| --- | --- |
+| [docs/FORK-NOTES.md](docs/FORK-NOTES.md) | what this fork changes compared to upstream, why, and how to sync with upstream again |
+| [docs/DEPLOY-KUBERNETES.md](docs/DEPLOY-KUBERNETES.md) | deployment on Kubernetes: the OCR service, the app inside Nextcloud, configuration, verification, releasing a new version, upgrading Nextcloud |
+| [docs/部署與改動說明.md](docs/部署與改動說明.md) | the same, in Chinese |
+| [server/README.md](server/README.md) | the HTTP contract of the OCR service (`/v1/ocr`, `/v1/extract`) |
+
 ## This fork
 
 This repository is a fork of [rurutheGeek/nextcloud-ocr-search](https://github.com/rurutheGeek/nextcloud-ocr-search),
@@ -33,13 +42,7 @@ was released; this section describes what the fork adds.
 | Two images are published for every change: `docindex-app` (unpacked by an init container) and `docindex-sidecar` | the Nextcloud image itself can stay the official one |
 | Three silent bugs are fixed (short timeout, queue lease, reconcile priority) | see [the fork notes](docs/FORK-NOTES.md) |
 
-**Documentation for this fork**
-
-| Document | Content |
-| --- | --- |
-| [docs/FORK-NOTES.md](docs/FORK-NOTES.md) | every change compared to upstream, and how to sync with upstream again |
-| [docs/DEPLOY-KUBERNETES.md](docs/DEPLOY-KUBERNETES.md) | deployment on Kubernetes: the service, the app inside Nextcloud, verification, releasing a new version, upgrading Nextcloud |
-| [docs/部署與改動說明.md](docs/部署與改動說明.md) | the same, in Chinese |
+**Documentation for this fork** — see [Documentation](#documentation) at the top of this file.
 
 ## How it works
 

@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# POC: external storage host-side change -> discovery mechanism -> FileScannedEvent
+#
+# 目的（工作表 §8 階段 0）：
+#   P1 外部儲存（Local backend）在「主機端」新增檔案後，
+#      Nextcloud 的背景掃描（ScanFiles / cron）會不會發現？會不會發出
+#      OCP\Files\Events\FileScannedEvent？
+#   P2 主動掃描（occ files:scan / occ files:external:scan）對照組
+#   P3（選測）sidecar PP-OCRv5 繁中辨識
+#
+# 全部在 GitHub Actions 雲端 runner 執行；不碰本機 OrbStack、不碰 N100。
+# ---------------------------------------------------------------------------
+set -uo pipefail
+
+NC=nc
+DB=nc-db
+EXT_DIR=/mnt/external
+HOST_EXT="${RUNNER_TEMP}/ncext"
+EVENTS=/tmp/poc-events.log
+RESULTS="${RUNNER_TEMP}/results.txt"
+SEED_NAME=seed.txt
+TEST_NAME=poc-cjk-test.png
+
+: > "$RESULTS"
+
+log() { echo "[poc] $*"; }
+occ() { docker exec -u www-data -w /var/www/html "$NC" php occ "$@"; }
+db()  { docker exec "$DB" mariadb -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" -N -B -e "$1" 2>/dev/null; }
+events() { docker exec "$NC" sh -c "cat $EVENTS 2>/dev/null || true"; }
+evcount() { events | grep -c "$1" || true; }
+
+check() {
+  local label="$1"
+  local cached ev
+  cached=$(db "select count(*) from oc_filecache where name='$TEST_NAME'")
+  ev=$(evcount "$TEST_NAME")
+  local evseed
+  evseed=$(evcount "$SEED_NAME")
+  echo "RESULT|$label|in_filecache=$cached|events_for_test_file=$ev|events_for_seed=$evseed" | tee -a "$RESULTS"
+  echo "--- event log after $label ---" >> "$RESULTS"
+  events >> "$RESULTS"
+  echo "" >> "$RESULTS"
+}
+
+# ---------------------------------------------------------------- containers
+log "starting mariadb"
+docker network create pocnet >/dev/null 2>&1 || true
+docker rm -f "$NC" "$DB" >/dev/null 2>&1 || true
+docker run -d --name "$DB" --network pocnet --network-alias nc-db \
+  -e MYSQL_DATABASE="$DB_NAME" -e MYSQL_USER="$DB_USER" \
+  -e MYSQL_PASSWORD="$DB_PASS" -e MYSQL_ROOT_PASSWORD="$DB_ROOT" \
+  "$DB_TAG" >/dev/null
+
+for i in $(seq 1 90); do
+  if docker exec "$DB" mariadb-admin ping -uroot -p"$DB_ROOT" --silent >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+docker exec "$DB" mariadb-admin ping -uroot -p"$DB_ROOT" || { log "DB not ready"; exit 1; }
+
+log "starting nextcloud ($NC_TAG)"
+docker run -d --name "$NC" --network pocnet \
+  -e NEXTCLOUD_DB_HOST=nc-db -e NEXTCLOUD_DB_NAME="$DB_NAME" \
+  -e NEXTCLOUD_DB_USER="$DB_USER" -e NEXTCLOUD_DB_PASSWORD="$DB_PASS" \
+  -e NEXTCLOUD_ADMIN_USER="$NC_ADMIN_USER" -e NEXTCLOUD_ADMIN_PASSWORD="$NC_ADMIN_PASS" \
+  -e NEXTCLOUD_TRUSTED_DOMAINS=localhost \
+  -v "$HOST_EXT":"$EXT_DIR" \
+  "$NC_TAG" >/dev/null
+
+log "waiting for nextcloud install"
+for i in $(seq 1 180); do
+  if docker exec -u root "$NC" grep -q "installed" /var/www/html/config/config.php 2>/dev/null; then break; fi
+  sleep 5
+done
+docker exec -u root "$NC" grep -n "installed" /var/www/html/config/config.php || {
+  log "nextcloud install failed"; docker logs "$NC" | tail -50; exit 1; }
+for i in $(seq 1 60); do occ status >/dev/null 2>&1 && break; sleep 5; done
+occ status || true
+
+# ------------------------------------------------------------- listener app
+log "installing POC listener app"
+docker exec -u root "$NC" mkdir -p /var/www/html/custom_apps/poclistener/lib/AppInfo \
+  /var/www/html/custom_apps/poclistener/lib/Listener
+docker cp "$RUNNER_TEMP/poclistener/." "$NC":/var/www/html/custom_apps/poclistener/ >/dev/null
+docker exec -u root "$NC" chown -R www-data:root /var/www/html/custom_apps/poclistener
+occ app:enable poclistener || { log "app:enable failed"; docker exec "$NC" sh -c 'tail -30 /var/www/html/data/nextcloud.log'; exit 1; }
+
+# --------------------------------------------------------- external storage
+log "creating external storage (local backend)"
+occ files_external:backends 2>&1 | tee "${RUNNER_TEMP}/backends.txt" || true
+occ files:external:create /external local null -c datadir="$EXT_DIR" \
+  --applicable-user="$NC_ADMIN_USER" || { log "external storage create failed"; exit 1; }
+db "select id, mount_point from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
+MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
+echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"
+log "mount id = $MOUNT_ID"
+
+# ----------------------------------------------------------- initial state
+# seed 檔案：模擬「已存在的外部儲存內容」，且讓 listener 有東西可驗證
+printf '繁體中文測試：種子檔案\n' > "$HOST_EXT/$SEED_NAME"
+log "initial scan (files:scan --all) to reach the 'already scanned' state"
+occ files:scan --all 2>&1 | tail -20 || true
+
+MP=$(db "select mount_point from oc_mounts where user_id='$NC_ADMIN_USER' and mount_point like '%external%' limit 1")
+[ -z "$MP" ] && MP="/$NC_ADMIN_USER/files/external"
+echo "$MP" > "${RUNNER_TEMP}/mountpoint.txt"
+log "admin mount point = $MP"
+db "select mount_point, storage_id from oc_mounts where user_id='$NC_ADMIN_USER'" | tee -a "$RESULTS"
+
+# sanity：listener 是否真的有收到 FileScannedEvent（以 seed 檔為準）
+log "sanity check: events after initial scan"
+SEED_EVENTS=$(evcount "$SEED_NAME")
+echo "SANITY|listener_events_for_seed_after_initial_scan=$SEED_EVENTS" | tee -a "$RESULTS"
+if [ "${SEED_EVENTS:-0}" -eq 0 ]; then
+  log "WARNING: listener saw no FileScannedEvent during initial scan - listener may be broken"
+fi
+
+# 清空事件記錄，只觀察「主機端新增檔案」之後的事件
+docker exec -u root "$NC" sh -c ": > $EVENTS"
+
+# ------------------------------------------------------ host-side new file
+log "creating host-side CJK test file in $HOST_EXT (visible as $EXT_DIR inside the container)"
+FONT=$(fc-match -f '%{file}' 'Noto Sans CJK TC' 2>/dev/null || true)
+log "CJK font = $FONT"
+convert -size 900x400 xc:white -font "$FONT" -pointsize 56 -fill black \
+  -annotate +60+200 "繁體中文測試文件 2026-12-02" "$HOST_EXT/$TEST_NAME" \
+  || { log "ImageMagick failed"; exit 1; }
+ls -l "$HOST_EXT"
+docker exec "$NC" ls -l "$EXT_DIR"
+
+check "T0-before-any-trigger"
+
+# ------------------------------------------------------------ trigger matrix
+log "T1: cron.php (background jobs, ScanFiles forced due)"
+db "update oc_jobs set last_run=0 where class like '%ScanFiles'"
+timeout 900 docker exec -u www-data -w /var/www/html "$NC" php occ cron.php 2>&1 | tail -30 || true
+sleep 5
+check "T1-cron"
+
+log "T2: background-job:execute ScanFiles"
+timeout 600 occ background-job:execute --class='OCA\Files\BackgroundJob\ScanFiles' 2>&1 | tail -20 || true
+sleep 5
+check "T2-scanfiles-background-job"
+
+log "T3: files:external:scan (files_external 專用掃描)"
+timeout 600 occ files:external:scan "$MOUNT_ID" 2>&1 | tail -20 || true
+sleep 5
+check "T3-files-external-scan"
+
+log "T4: files:scan --path (Utils\\Scanner 主動掃描)"
+timeout 600 occ files:scan --path="$MP" 2>&1 | tail -20 || true
+sleep 5
+check "T4-files-scan-path"
+
+log "T5: files:scan --all (全域主動掃描)"
+timeout 900 occ files:scan --all 2>&1 | tail -20 || true
+sleep 5
+check "T5-files-scan-all"
+
+# --------------------------------------------------------------- conclusion
+log "final filecache row"
+db "select fc.name, fc.path, fc.size, s.id from oc_filecache fc join oc_storages s on fc.storage=s.id where fc.name='$TEST_NAME'" | tee -a "$RESULTS"
+log "external storage ids"
+db "select id, numeric_id from oc_storages" | tee -a "$RESULTS"
+
+echo "" | tee -a "$RESULTS"
+log "results written to $RESULTS"
+cat "$RESULTS"

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>poclistener</id>
+	<name>POC Listener</name>
+	<summary>Records FileScannedEvent for the docindex POC</summary>
+	<description lang="en">Throwaway app used only by the GitHub Actions POC to observe when Nextcloud emits OCP\Files\Events\FileScannedEvent.</description>
+	<version>1.0.0</version>
+	<licence>agpl</licence>
+	<author>docindex POC</author>
+	<namespace>PocListener</namespace>
+	<category>tools</category>
+	<dependencies>
+		<php min-version="8.1"/>
+		<nextcloud min-version="30" max-version="35"/>
+	</dependencies>
+</info>

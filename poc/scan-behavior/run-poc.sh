@@ -114,8 +114,10 @@ occ list --raw 2>&1 | grep -i "external" | tee "${RUNNER_TEMP}/external-commands
 
 # 指令命名空間：files_external:* 或 files:external:*（依版本而異）
 EXT_NS=""
+CMDS=$(occ list --raw 2>&1)
 for ns in files_external files:external; do
-  if occ list --raw 2>&1 | grep -qE "^[[:space:]]*${ns}:create"; then EXT_NS="$ns"; break; fi
+  # 注意：pipefail + `grep -q` 會因 SIGPIPE 讓整條 pipeline 回傳非 0 → 用 grep -c
+  if printf '%s\n' "$CMDS" | grep -cE "^[[:space:]]*${ns}:create" >/dev/null; then EXT_NS="$ns"; break; fi
 done
 log "external storage command namespace = '$EXT_NS'"
 

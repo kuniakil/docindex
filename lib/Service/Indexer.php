@@ -83,9 +83,12 @@ class Indexer {
 	/**
 	 * Queues the indexed files below a folder.
 	 *
+	 * @param int $priority IndexStore::LIVE for files that are to be
+	 *   recognised by the background job, IndexStore::BACKLOG for a bulk
+	 *   load that the administrator starts by hand
 	 * @return array{queued: int, unchanged: int}
 	 */
-	public function enqueueFolder(Folder $folder, bool $force): array {
+	public function enqueueFolder(Folder $folder, bool $force, int $priority = IndexStore::BACKLOG): array {
 		$stats = ['queued' => 0, 'unchanged' => 0];
 		// Folder::searchByMime() takes a single mime type, so every type of
 		// the whitelist is asked for on its own.
@@ -102,7 +105,7 @@ class Indexer {
 					$stats['unchanged']++;
 					continue;
 				}
-				$this->store->enqueue($node->getId(), IndexStore::BACKLOG);
+				$this->store->enqueue($node->getId(), $priority);
 				$stats['queued']++;
 			}
 		}

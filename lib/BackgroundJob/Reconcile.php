@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\OcrSearch\BackgroundJob;
 
+use OCA\OcrSearch\Db\IndexStore;
 use OCA\OcrSearch\Service\Indexer;
 use OCA\OcrSearch\Service\MountScope;
 use OCA\OcrSearch\Service\Settings;
@@ -99,7 +100,11 @@ class Reconcile extends TimedJob {
 		// The public API rescans the storage, so files added on the host
 		// enter the file cache. No typed event is emitted here, so the job
 		// enqueues the results itself.
+		//
+		// The files are queued as LIVE: the background job only works on
+		// LIVE rows, so a file that appeared on the host would never be
+		// recognised otherwise.
 		$node->getStorage()->getScanner()->scan('');
-		$this->indexer->enqueueFolder($node, false);
+		$this->indexer->enqueueFolder($node, false, IndexStore::LIVE);
 	}
 }

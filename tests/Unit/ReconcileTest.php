@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\OcrSearch\Tests\Unit;
 
 use OCA\OcrSearch\BackgroundJob\Reconcile;
+use OCA\OcrSearch\Db\IndexStore;
 use OCA\OcrSearch\Service\Indexer;
 use OCA\OcrSearch\Service\MountScope;
 use OCA\OcrSearch\Service\Settings;
@@ -154,7 +155,7 @@ class ReconcileTest extends TestCase {
 			->method('get')
 			->with('mnt/external')
 			->willReturn($folder);
-		$this->indexer->expects($this->once())->method('enqueueFolder')->with($folder, false);
+		$this->indexer->expects($this->once())->method('enqueueFolder')->with($folder, false, IndexStore::LIVE);
 
 		$this->runJob($this->job());
 	}

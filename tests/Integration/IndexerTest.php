@@ -62,6 +62,18 @@ class IndexerTest extends AppTestCase {
 		$this->assertSame(IndexStore::BACKLOG, (int)$this->store->get($file->getId())['priority']);
 	}
 
+	public function testAFolderCanBeQueuedForTheBackgroundJob(): void {
+		$file = $this->image('alice', 'livefolder');
+		$this->store->delete($file->getId());
+		$folder = $this->rootFolder->getUserFolder('alice')->get('livefolder');
+		$this->assertSame(['queued' => 1, 'unchanged' => 0], $this->indexer->enqueueFolder($folder, false, IndexStore::LIVE));
+		$this->assertSame(IndexStore::LIVE, (int)$this->store->get($file->getId())['priority']);
+
+		// The background job only works on LIVE rows, so it takes the file.
+		$this->recognises(['live text']);
+		$this->assertSame(1, $this->indexer->process(0, 0, true)['done']);
+	}
+
 	public function testRecognisedTextIsStoredAndNormalised(): void {
 		$file = $this->image('alice', 'done');
 		$this->recognises(['ケームを早く', 'やめるように']);

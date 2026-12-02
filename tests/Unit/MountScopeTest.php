@@ -29,12 +29,12 @@ class MountScopeTest extends TestCase {
 	public function testOnlyTheConfiguredStorageIsAllowed(): void {
 		$scope = $this->scope(['/mnt/external']);
 		$this->assertTrue($scope->allowsStorageId('local::/mnt/external/'));
-		$this->assertFalse($scope->allowsStorageId('local::/mnt/kuniaki/文件/'));
+		$this->assertFalse($scope->allowsStorageId('local::/mnt/documents/'));
 	}
 
 	public function testASubPathOfTheConfiguredStorageIsAllowed(): void {
-		$scope = $this->scope(['/mnt/kuniaki']);
-		$this->assertTrue($scope->allowsStorageId('local::/mnt/kuniaki/文件/'));
+		$scope = $this->scope(['/mnt/documents']);
+		$this->assertTrue($scope->allowsStorageId('local::/mnt/documents/'));
 	}
 
 	public function testASimilarNameIsNotAllowed(): void {

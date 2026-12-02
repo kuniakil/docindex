@@ -162,9 +162,9 @@ class ReconcileTest extends TestCase {
 
 	public function testAStorageOutsideTheWhitelistIsLeftAlone(): void {
 		$this->configured();
-		$this->scope->method('allowsStorageId')->with('local::/mnt/kuniaki/文件/')->willReturn(false);
+		$this->scope->method('allowsStorageId')->with('local::/mnt/documents/')->willReturn(false);
 		$this->users(['admin'], [
-			'admin' => [$this->mountPoint('local::/mnt/kuniaki/文件/', '/admin/files/mnt/kuniaki/文件/')],
+			'admin' => [$this->mountPoint('local::/mnt/documents/', '/admin/files/mnt/documents/')],
 		]);
 
 		$this->homes['admin']->expects($this->never())->method('get');

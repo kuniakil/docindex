@@ -122,10 +122,20 @@ done
 log "external storage command namespace = '$EXT_NS'"
 
 log "creating external storage (local backend)"
-run_occ create-external "$EXT_NS:create" /external local null -c datadir="$EXT_DIR" \
-  --applicable-user="$NC_ADMIN_USER" || { log "external storage create failed"; exit 1; }
+occ files_external:backends 2>&1 | tee "${RUNNER_TEMP}/backends.txt" || true
+CREATED=0
+for auth in 'null::null' 'null' 'none'; do
+  if run_occ create-external "$EXT_NS:create" /external local "$auth" -c datadir="$EXT_DIR" \
+      --applicable-user="$NC_ADMIN_USER"; then
+    log "external storage created with auth identifier '$auth'"
+    CREATED=1
+    break
+  fi
+done
+[ "$CREATED" -eq 1 ] || { log "external storage create failed"; exit 1; }
 db "select id, mount_point from oc_external_mounts" | tee "${RUNNER_TEMP}/mounts.txt"
 MOUNT_ID=$(db "select id from oc_external_mounts where mount_point='/external' limit 1")
+[ -z "$MOUNT_ID" ] && MOUNT_ID=$(db "select id from oc_external_mounts limit 1")
 echo "$MOUNT_ID" > "${RUNNER_TEMP}/mountid.txt"
 log "mount id = $MOUNT_ID"
 

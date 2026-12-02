@@ -30,6 +30,15 @@ class Settings {
 	/** Icons and thumbnails are not worth an OCR round trip. */
 	public const DEFAULT_IMAGE_MIN_SIZE = 4096;
 	public const DEFAULT_MAX_SIZE = 31457280;
+	/**
+	 * How long the app waits for the OCR service.
+	 *
+	 * A large scanned PDF is rendered and recognised page by page and can
+	 * take minutes, so the default is generous. The value is configurable
+	 * because the right number depends on the size of the documents and on
+	 * how much CPU the OCR service may take.
+	 */
+	public const DEFAULT_OCR_TIMEOUT = 600;
 
 	public function __construct(
 		private IAppConfig $config,
@@ -106,6 +115,11 @@ class Settings {
 
 	public function maxSize(): int {
 		return max(1, $this->int('max_size', self::DEFAULT_MAX_SIZE));
+	}
+
+	/** The seconds the app waits for the OCR service to answer. */
+	public function ocrTimeout(): int {
+		return max(30, min(3600, $this->int('ocr_timeout', self::DEFAULT_OCR_TIMEOUT)));
 	}
 
 	public function set(string $key, string $value): void {

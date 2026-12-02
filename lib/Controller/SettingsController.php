@@ -35,6 +35,7 @@ class SettingsController extends Controller {
 		string $mimeTypes = '',
 		string $minSize = '',
 		string $maxSize = '',
+		string $ocrTimeout = '',
 	): RedirectResponse {
 		$this->settings->set('ocr_url', rtrim(trim($ocrUrl), '/'));
 		if ($clearToken) {
@@ -42,7 +43,7 @@ class SettingsController extends Controller {
 		} elseif (trim($ocrToken) !== '') {
 			$this->settings->set('ocr_token', trim($ocrToken));
 		}
-		foreach (['max_side' => $maxSide, 'min_size' => $minSize, 'max_size' => $maxSize] as $key => $value) {
+		foreach (['max_side' => $maxSide, 'min_size' => $minSize, 'max_size' => $maxSize, 'ocr_timeout' => $ocrTimeout] as $key => $value) {
 			if (ctype_digit(trim($value))) {
 				$this->settings->set($key, trim($value));
 			} else {

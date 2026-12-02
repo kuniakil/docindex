@@ -59,6 +59,11 @@
 			<input type="number" id="docindex_max_size" name="maxSize" class="text"
 				min="1" value="<?php p($_['max_size']); ?>">
 		</p>
+		<p>
+			<label for="docindex_ocr_timeout"><?php p($l->t('Seconds to wait for the OCR service')); ?></label><br>
+			<input type="number" id="docindex_ocr_timeout" name="ocrTimeout" class="text"
+				min="30" max="3600" value="<?php p($_['ocr_timeout']); ?>">
+		</p>
 		<button type="submit" class="button primary"><?php p($l->t('Save')); ?></button>
 	</form>
 </div>

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The time the app waits for the OCR service is configurable (`ocr_timeout`,
+  default 600 seconds). It was fixed at 180 seconds, which was too short for
+  a large PDF: the service finished the extraction, but the app had already
+  given up on it.
 - The app id was renamed from `ocr_search` to `docindex`. The PHP namespace
   stays `OCA\OcrSearch`, so the classes did not change.
 - The commands are now `occ docindex:index`, `docindex:process`,

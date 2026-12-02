@@ -30,6 +30,7 @@ class Admin implements IDelegatedSettings {
 			'mime_types' => implode(', ', $this->settings->mimeTypes()),
 			'min_size' => $this->settings->minSize(),
 			'max_size' => $this->settings->maxSize(),
+			'ocr_timeout' => $this->settings->ocrTimeout(),
 			'counts' => $this->store->counts(),
 			'status' => (string)$this->request->getParam('docindex', ''),
 			'save_url' => $this->url->linkToRoute('docindex.settings.save'),

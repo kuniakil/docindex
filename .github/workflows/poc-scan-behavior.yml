@@ -80,8 +80,10 @@ jobs:
             ${{ runner.temp }}/results.txt
             ${{ runner.temp }}/mounts.txt
             ${{ runner.temp }}/backends.txt
+            ${{ runner.temp }}/external-commands.txt
             ${{ runner.temp }}/mountpoint.txt
             ${{ runner.temp }}/mountid.txt
+            ${{ runner.temp }}/occ-*.log
             p3-ocr.json
           if-no-files-found: ignore
 

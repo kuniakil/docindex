@@ -19,11 +19,15 @@ class ScannedListener implements EventListener {
 		if (!$event instanceof FileScannedEvent) {
 			return;
 		}
-		$line = sprintf(
-			"%s\tFileScannedEvent\t%s\n",
-			gmdate('c'),
-			$event->getAbsolutePath()
-		);
-		@file_put_contents(self::LOG, $line, FILE_APPEND);
+		try {
+			$line = sprintf(
+				"%s\tFileScannedEvent\t%s\n",
+				gmdate('c'),
+				$event->getAbsolutePath()
+			);
+			@file_put_contents(self::LOG, $line, FILE_APPEND);
+		} catch (\Throwable $e) {
+			@file_put_contents(self::LOG, 'LISTENER_ERROR ' . $e->getMessage() . "\n", FILE_APPEND);
+		}
 	}
 }

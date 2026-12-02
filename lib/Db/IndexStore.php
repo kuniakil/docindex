@@ -28,8 +28,14 @@ class IndexStore {
 		self::SKIPPED => 'skipped',
 	];
 
-	/** How long a claimed row stays hidden from other workers. */
-	private const CLAIM_SECONDS = 600;
+	/**
+	 * How long a claimed row stays hidden from other workers.
+	 *
+	 * The lease has to outlive the longest OCR call, otherwise the row
+	 * becomes claimable again while it is still being worked on and the
+	 * result of the first worker is dropped.
+	 */
+	public const CLAIM_SECONDS = 600;
 
 	public function __construct(
 		private IDBConnection $db,
@@ -79,10 +85,12 @@ class IndexStore {
 	/**
 	 * Takes the next due file out of the queue for this worker.
 	 *
+	 * @param int $leaseSeconds how long the row stays hidden from other
+	 *   workers; it has to outlive the OCR call the worker is about to make
 	 * @return array{file_id: int, attempts: int, claim: int}|null the claim
 	 *   value has to be passed back when the outcome is stored
 	 */
-	public function claim(bool $liveOnly): ?array {
+	public function claim(bool $liveOnly, int $leaseSeconds = self::CLAIM_SECONDS): ?array {
 		$now = time();
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'attempts')->from(self::TABLE)
@@ -98,7 +106,7 @@ class IndexStore {
 		$result = $qb->executeQuery();
 		$rows = $result->fetchAll();
 		$result->closeCursor();
-		$claim = $now + self::CLAIM_SECONDS;
+		$claim = $now + max(self::CLAIM_SECONDS, $leaseSeconds);
 		foreach ($rows as $row) {
 			$update = $this->db->getQueryBuilder();
 			$update->update(self::TABLE)

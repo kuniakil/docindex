@@ -123,7 +123,7 @@ class Indexer {
 		$deadline = $maxSeconds > 0 ? time() + $maxSeconds : null;
 		$handled = 0;
 		while (($deadline === null || time() < $deadline) && ($maxFiles === 0 || $handled < $maxFiles)) {
-			$item = $this->store->claim($liveOnly);
+			$item = $this->store->claim($liveOnly, $this->leaseSeconds());
 			if ($item === null) {
 				break;
 			}
@@ -235,6 +235,17 @@ class Indexer {
 	/** True when the file is handled by the OCR engine and not by the extractor. */
 	private function isImage(File $file): bool {
 		return in_array(strtolower($file->getMimetype()), $this->settings->imageMimeTypes(), true);
+	}
+
+	/**
+	 * How long a claimed file may stay hidden from other workers.
+	 *
+	 * The lease has to outlive the OCR call, otherwise the row becomes
+	 * claimable again while the first worker is still waiting for the
+	 * service and the result of that worker is thrown away.
+	 */
+	private function leaseSeconds(): int {
+		return $this->settings->ocrTimeout() + 60;
 	}
 
 	/** 5 min, 20 min, 80 min, 5 h 20 min. */

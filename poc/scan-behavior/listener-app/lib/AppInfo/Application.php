@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace PocListener\AppInfo;
+namespace OCA\PocListener\AppInfo;
 
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Files\Events\FileScannedEvent;
-use PocListener\Listener\ScannedListener;
+use OCA\PocListener\Listener\ScannedListener;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'poclistener';

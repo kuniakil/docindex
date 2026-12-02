@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PocListener\Listener;
+namespace OCA\PocListener\Listener;
 
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\EventListener;

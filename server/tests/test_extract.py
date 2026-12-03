@@ -123,7 +123,7 @@ class OfficeAndOdfExtractTest(unittest.TestCase):
             '<text:h>標題測試</text:h>'
             '<text:p>ODF 繁體中文內容</text:p>'
             '</office:text></office:body></office:document-content>'
-        ).encode('utf-8')
+        ).encode()
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w') as zf:
             zf.writestr('content.xml', xml)

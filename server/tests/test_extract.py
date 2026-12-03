@@ -109,6 +109,7 @@ class RealDocxTest(unittest.TestCase):
 class OfficeAndOdfExtractTest(unittest.TestCase):
     def test_odf_text_reads_odt_ods_odp_and_rejects_oversized(self):
         import zipfile
+
         from extract import ExtractError, is_odf_mime, odf_text
 
         self.assertTrue(is_odf_mime('application/vnd.oasis.opendocument.text'))

@@ -19,11 +19,12 @@ See [docs/FORK-NOTES.md](docs/FORK-NOTES.md) for the full comparison.
 ### Added
 
 - Documents are extracted, not only images. The OCR service gained
-  `POST /v1/extract`, which reads the text layer out of PDF, docx, xlsx, pptx,
-  odf, txt, md, csv and html files, and renders the pages of a PDF without a
-  usable text layer to images and recognises them one by one. The app decides
-  per mime type which path a file takes, so a PDF with a text layer costs no
-  recognition at all.
+  `POST /v1/extract`, which reads the text layer out of PDF, docx, txt, md,
+  csv and html files, and renders the pages of a PDF without a usable text
+  layer to images and recognises them one by one. The app decides per mime
+  type which path a file takes, so a PDF with a text layer costs no
+  recognition at all. Spreadsheet and presentation formats (xlsx, pptx, odf)
+  are not handled and are not indexed.
 - The index scope can be limited to certain storages. The new `mounts` setting
   lists the host paths that may be indexed; a file outside the list is stored
   as skipped with the reason instead of being indexed. An empty list keeps the

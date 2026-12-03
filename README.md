@@ -35,7 +35,7 @@ was released; this section describes what the fork adds.
 | Change | Why |
 | --- | --- |
 | The app is called `docindex` (`occ docindex:*`, table `docindex_index`) | it indexes documents, not only images |
-| Documents are extracted, not only images: `POST /v1/extract` for PDF, docx, xlsx, pptx, odf, txt, md, csv, html; scanned PDFs are rendered page by page and recognised | the upstream service only understands images |
+| Documents are extracted, not only images: `POST /v1/extract` for PDF, docx, txt, md, csv, html; scanned PDFs are rendered page by page and recognised | the upstream service only understands images |
 | The index scope can be limited to certain storages (`mounts`) | a shared instance must not index everything it can see |
 | A background job reconciles the allowed storages every ten minutes | files that arrive outside Nextcloud — copied onto the host, written by NFS or SMB — produce no file event and would never be indexed |
 | The time the app waits for the OCR service is configurable (`ocr_timeout`, default 600 s) | the upstream app waited a fixed 180 s and gave up on large documents |
@@ -116,8 +116,12 @@ service URL and token, or:
 
 ```bash
 occ config:app:set docindex ocr_url --value=http://ocr:8080
-occ config:app:set docindex ocr_token --value=<same as OCR_TOKEN>
+occ config:app:set docindex ocr_token --value=<same as OCR_TOKEN> --sensitive
 ```
+
+`--sensitive` matters: without it the token is stored in plain text in
+`oc_appconfig`, and `occ config:app:get docindex ocr_token` prints it. The
+settings screen of the app always stores it as sensitive.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

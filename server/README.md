@@ -43,9 +43,13 @@ image. The mime type in the `Content-Type` header decides what happens:
 
 | Kind | Formats | How |
 | --- | --- | --- |
-| Text layer | PDF, docx, xlsx, pptx, odf, txt, md, csv, html | the text is read out of the file |
+| Text layer | PDF, docx, txt, md, csv, html | the text is read out of the file |
 | Scanned | PDF without a usable text layer | every page is rendered to an image (`scale=2`) and recognised page by page |
 | Image | JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF | sent to the recognition engine, like `POST /v1/ocr` |
+
+A type that is not listed is rejected with `415`. Spreadsheets and
+presentations (xlsx, pptx, odf) are not among them: they are neither read nor
+recognised.
 
 A PDF counts as a scan when its pages hold fewer than 20 characters in total.
 The response has the same shape as the OCR response:

@@ -254,10 +254,14 @@ From inside the Nextcloud container (as `www-data`):
 
 ```bash
 occ config:app:set docindex ocr_url --value=http://docindex-sidecar.docindex.svc.cluster.local:8080
-occ config:app:set docindex ocr_token --value=<the same token as in the secret>
+occ config:app:set docindex ocr_token --value=<the same token as in the secret> --sensitive
 occ config:app:set docindex mounts --value=/mnt/data,/mnt/documents
 occ config:app:set docindex ocr_timeout --value=600
 ```
+
+`--sensitive` on the token is not optional: without it the value is stored in
+plain text in `oc_appconfig` and `occ config:app:get docindex ocr_token`
+prints it. The app's own settings screen always stores it as sensitive.
 
 `mounts` is the list of host paths that may be indexed. A file outside the
 list is not indexed — it is stored as *skipped* with the reason, so the state

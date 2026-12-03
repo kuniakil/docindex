@@ -106,5 +106,85 @@ class RealDocxTest(unittest.TestCase):
         self.assertIn('第二段', text)
 
 
+class OfficeAndOdfExtractTest(unittest.TestCase):
+    def test_odf_text_reads_odt_ods_odp_and_rejects_oversized(self):
+        import zipfile
+        from extract import ExtractError, is_odf_mime, odf_text
+
+        self.assertTrue(is_odf_mime('application/vnd.oasis.opendocument.text'))
+        self.assertTrue(is_odf_mime('application/vnd.oasis.opendocument.spreadsheet'))
+        self.assertTrue(is_odf_mime('application/vnd.oasis.opendocument.presentation'))
+
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+            '<office:body><office:text>'
+            '<text:h>標題測試</text:h>'
+            '<text:p>ODF 繁體中文內容</text:p>'
+            '</office:text></office:body></office:document-content>'
+        ).encode('utf-8')
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as zf:
+            zf.writestr('content.xml', xml)
+
+        out = odf_text(buf.getvalue())
+        self.assertIn('標題測試', out)
+        self.assertIn('ODF 繁體中文內容', out)
+
+        with self.assertRaises(ExtractError):
+            odf_text(buf.getvalue(), max_xml_bytes=10)
+
+        with self.assertRaises(ExtractError):
+            odf_text(b'not-a-zip-file')
+
+    def test_xlsx_text_reads_sheets_and_rejects_corrupt(self):
+        try:
+            import openpyxl
+        except ImportError:
+            self.skipTest('openpyxl is not installed')
+        from extract import ExtractError, is_xlsx_mime, xlsx_text
+
+        self.assertTrue(is_xlsx_mime('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = '財報'
+        ws.append(['項目', '金額'])
+        ws.append(['雲端主機', 1200])
+        buf = io.BytesIO()
+        wb.save(buf)
+
+        out = xlsx_text(buf.getvalue())
+        self.assertIn('財報', out)
+        self.assertIn('雲端主機\t1200', out)
+
+        with self.assertRaises(ExtractError):
+            xlsx_text(b'corrupt-xlsx')
+
+    def test_pptx_text_reads_slides_tables_and_notes(self):
+        try:
+            from pptx import Presentation
+        except ImportError:
+            self.skipTest('python-pptx is not installed')
+        from extract import ExtractError, is_pptx_mime, pptx_text
+
+        self.assertTrue(is_pptx_mime('application/vnd.openxmlformats-officedocument.presentationml.presentation'))
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[1])
+        slide.shapes.title.text = '簡報標題'
+        slide.placeholders[1].text = '投影片內文'
+        slide.notes_slide.notes_text_frame.text = '講者備忘錄'
+        buf = io.BytesIO()
+        prs.save(buf)
+
+        out = pptx_text(buf.getvalue())
+        self.assertIn('簡報標題', out)
+        self.assertIn('投影片內文', out)
+        self.assertIn('講者備忘錄', out)
+
+        with self.assertRaises(ExtractError):
+            pptx_text(b'corrupt-pptx')
+
+
 if __name__ == '__main__':
     unittest.main()

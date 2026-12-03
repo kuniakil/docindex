@@ -18,8 +18,13 @@ class Settings {
 	 * list is additive.
 	 */
 	public const DEFAULT_MIME_TYPES = 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif,'
-		. 'application/pdf,text/plain,text/markdown,text/csv,'
-		. 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+		. 'application/pdf,text/plain,text/markdown,text/csv,text/html,'
+		. 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,'
+		. 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,'
+		. 'application/vnd.openxmlformats-officedocument.presentationml.presentation,'
+		. 'application/vnd.oasis.opendocument.text,'
+		. 'application/vnd.oasis.opendocument.spreadsheet,'
+		. 'application/vnd.oasis.opendocument.presentation';
 	public const DEFAULT_MAX_SIDE = 1024;
 	/**
 	 * Documents are often far smaller than an image (a one line note is a few

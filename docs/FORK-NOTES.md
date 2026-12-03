@@ -44,14 +44,14 @@ which dispatches on the mime type:
 
 | Kind | Formats | How |
 | --- | --- | --- |
-| Text layer | PDF, docx, txt, md, csv, html | read the text out of the file |
+| Text layer | PDF, docx, xlsx, pptx, odt, ods, odp, txt, md, csv, html | read the text out of the file |
 | Scanned | PDF without a usable text layer | render every page to an image (`scale=2`) and OCR the page images |
 | Image | JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF | `POST /v1/ocr`, unchanged |
 
-The spreadsheet and presentation formats (xlsx, pptx, odf) are **not** handled
-by the extractor: they are neither read nor recognised. A file of such a type
-is not indexed. The list of types that are queued comes from the `mime_types`
-setting, whose default is the set above.
+Legacy binary Office formats (`.doc`, `.xls`, `.ppt`) and password-protected
+files are **not** handled by the extractor and are not indexed. The list of
+types that are queued comes from the `mime_types` setting, whose default is
+the set above.
 
 The app decides which path a file takes from its mime type, so a text PDF costs
 no OCR at all.

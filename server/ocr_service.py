@@ -37,10 +37,16 @@ from extract import (
     decode_text,
     docx_text,
     is_docx_mime,
+    is_odf_mime,
     is_pdf_mime,
+    is_pptx_mime,
     is_text_mime,
+    is_xlsx_mime,
+    odf_text,
     pdf_is_scanned,
     pdf_pages_text,
+    pptx_text,
+    xlsx_text,
 )
 from PIL import Image, ImageOps
 
@@ -221,6 +227,15 @@ class OcrService:
                             'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
                 if is_docx_mime(content_type):
                     return {'mode': 'text', 'text': docx_text(data),
+                            'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
+                if is_xlsx_mime(content_type):
+                    return {'mode': 'text', 'text': xlsx_text(data),
+                            'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
+                if is_pptx_mime(content_type):
+                    return {'mode': 'text', 'text': pptx_text(data),
+                            'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
+                if is_odf_mime(content_type):
+                    return {'mode': 'text', 'text': odf_text(data),
                             'pages': 0, 'seconds': round(time.monotonic() - started, 3)}
                 if is_pdf_mime(content_type):
                     return self._extract_pdf(data, side, started)
